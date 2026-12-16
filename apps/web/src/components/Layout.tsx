@@ -6,6 +6,7 @@ import { api } from '../api';
 import { TopBarSlotProvider } from '../lib/topbar';
 import { TopBar } from './TopBar';
 import { CommandPalette } from './CommandPalette';
+import { AssistantDrawer } from './AssistantDrawer';
 import './Layout.css';
 
 const NAV_ITEMS = [
@@ -27,6 +28,7 @@ export function Layout() {
 
   const [actionsSlot, setActionsSlot] = useState<HTMLDivElement | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
 
   const { pathname } = useLocation();
   useEffect(() => {
@@ -151,7 +153,45 @@ export function Layout() {
       </main>
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+
+      {!assistantOpen && (
+        <button
+          type="button"
+          className="assistant-launcher"
+          onClick={() => setAssistantOpen(true)}
+          aria-label="Ask DaleelEx"
+          aria-haspopup="dialog"
+        >
+          <AssistantIcon />
+          <span className="label">Ask DaleelEx</span>
+        </button>
+      )}
+      <AssistantDrawer
+        open={assistantOpen}
+        onClose={() => setAssistantOpen(false)}
+        ask={async (question) => {
+          const token = await getToken();
+          if (!token) throw new Error('Your session has expired. Sign in again.');
+          return api.askAssistant({ question }, token);
+        }}
+      />
     </div>
+  );
+}
+
+function AssistantIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      aria-hidden="true"
+    >
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+    </svg>
   );
 }
 

@@ -16,3 +16,6 @@ test-results
 # clone — so a new contributor had nothing stopping them from committing either.
 .claude/settings.local.json
 .claude/worktrees/
+
+# Playwright signed-in session (e2e/assistant.spec.ts) — holds a live Clerk session
+apps/web/e2e/.auth/

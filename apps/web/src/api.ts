@@ -25,14 +25,28 @@ import type {
   TeamWithStats,
   ServiceLogListResponse,
   ServiceScorecardResponse,
+  AssistantQueryRequest,
+  AssistantQueryResponse,
 } from '@daleelex/shared';
 
 const BASE = '/api/v1';
 
 type ApiErrorPayload = {
-  error?: string | { message?: string };
+  error?: string | { code?: string; message?: string };
   message?: string;
 };
+
+/** An API failure; `code` is the envelope's stable `error.code` when the API sent one. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code: string | null,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
 
 async function get<T>(path: string): Promise<T> {
   const res = await fetch(`${BASE}${path}`);
@@ -136,8 +150,9 @@ async function toApiError(res: Response) {
     body.message ??
     (typeof body.error === 'string' ? body.error : undefined) ??
     `${res.status} ${res.statusText}`;
+  const code = typeof body.error === 'object' ? (body.error?.code ?? null) : null;
 
-  return new Error(message);
+  return new ApiError(message, res.status, code);
 }
 
 export interface ServiceLogsQuery {
@@ -201,4 +216,6 @@ export const api = {
   deleteService: (id: string, token?: string) => del(`/services/${id}`, token),
   deleteTeam: (id: string, token?: string) => del(`/teams/${encodeURIComponent(id)}`, token),
   me: (token: string) => getWithAuth<MeResponse>('/me', token),
+  askAssistant: (body: AssistantQueryRequest, token: string) =>
+    postWithAuth<AssistantQueryResponse>('/assistant/query', body, token),
 };
