@@ -282,3 +282,40 @@ export interface LokiTestResponse {
   /** Whether Loki currently has streams carrying the service label; null if unknown. */
   labelFound: boolean | null;
 }
+
+export interface AssistantQueryRequest {
+  /** 1-500 characters; the API answers 422 `validation_failed` otherwise. */
+  question: string;
+}
+
+/**
+ * A catalogue record or document the answer was built from. `asOf` is that
+ * source's freshness: the catalogue record's last update, the scorecard run,
+ * or when the document was fetched. Null when unknown.
+ */
+export type AssistantCitation =
+  | { kind: 'service'; serviceId: string; serviceName: string; asOf: string | null }
+  | { kind: 'team'; teamId: string; teamName: string; asOf: string | null }
+  | {
+      kind: 'doc';
+      serviceId: string;
+      serviceName: string;
+      docId: number;
+      title: string;
+      path: string;
+      asOf: string | null;
+    };
+
+export interface AssistantQueryResponse {
+  answer: string;
+  /** False when DaleelEx had too little matching data and the answer is the fixed decline. */
+  grounded: boolean;
+  citations: AssistantCitation[];
+}
+
+/** Stable `error.code` values the assistant endpoint can return besides auth and validation. */
+export type AssistantErrorCode =
+  | 'assistant_not_configured'
+  | 'assistant_unavailable'
+  | 'assistant_timeout'
+  | 'assistant_overloaded';

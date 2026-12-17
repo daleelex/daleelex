@@ -82,6 +82,19 @@ return `404` with `team_not_found`. Repository-managed teams return `409` with
 delete them first. Soft-deleted services do not block the delete — the foreign key clears their
 owner.
 
+### Assistant
+
+```
+POST   /api/v1/assistant/query             Answer a question from the catalogue and TechDocs (signed in)
+```
+
+Body `{ "question": string }`, 1-500 characters (422 `validation_failed` otherwise). Returns
+`{ answer, grounded, citations[] }`; each citation is a service, team or TechDocs page with an
+`asOf` freshness timestamp. `grounded: false` means the fixed "I couldn't find enough information
+in DaleelEx." reply. Read-only: the route only reads the catalogue and the model gets text, no
+tools. Nothing is persisted. Errors: `assistant_not_configured` 503, `assistant_unavailable` 502,
+`assistant_timeout` 504, `assistant_overloaded` 503 with `Retry-After`.
+
 ### Scorecards
 
 ```
