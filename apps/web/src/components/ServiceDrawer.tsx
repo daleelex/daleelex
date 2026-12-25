@@ -12,7 +12,7 @@ import { EditDocModal } from './EditDocModal';
 import { ServiceLogsTab } from './ServiceLogsTab';
 import './ServiceDrawer.css';
 
-type Tab = 'overview' | 'scorecard' | 'dependencies' | 'logs' | 'docs';
+export type Tab = 'overview' | 'scorecard' | 'dependencies' | 'logs' | 'docs';
 const TABS: Tab[] = ['overview', 'scorecard', 'dependencies', 'logs', 'docs'];
 
 const LIFECYCLE_COLOR: Record<string, string> = {
@@ -23,13 +23,21 @@ const LIFECYCLE_COLOR: Record<string, string> = {
 
 interface Props {
   service: Service | null;
+  /** The tab each newly opened service starts on. */
+  initialTab?: Tab;
   onClose: () => void;
   onDeleteSuccess?: (service: Service) => void;
   onUpdateSuccess?: (service: Service) => void;
 }
 
-export function ServiceDrawer({ service, onClose, onDeleteSuccess, onUpdateSuccess }: Props) {
-  const [tab, setTab] = useState<Tab>('overview');
+export function ServiceDrawer({
+  service,
+  initialTab = 'overview',
+  onClose,
+  onDeleteSuccess,
+  onUpdateSuccess,
+}: Props) {
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [confirming, setConfirming] = useState(false);
   const [editing, setEditing] = useState(false);
   const queryClient = useQueryClient();
@@ -46,10 +54,10 @@ export function ServiceDrawer({ service, onClose, onDeleteSuccess, onUpdateSucce
   });
 
   useEffect(() => {
-    setTab('overview');
+    setTab(initialTab);
     setConfirming(false);
     setEditing(false);
-  }, [service?.id]);
+  }, [service?.id, initialTab]);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {

@@ -66,6 +66,71 @@ export interface ServiceScorecardResponse {
   results: ScorecardCheckResult[];
 }
 
+export interface ScorecardSummaryCheck {
+  checkId: string;
+  label: string;
+  category: ScorecardCategory;
+  weight: number;
+  passCount: number;
+  failCount: number;
+  /** Services the check does not apply to; they count neither way in the pass rate. */
+  skipCount: number;
+}
+
+export interface ScorecardSummaryService {
+  serviceId: string;
+  serviceName: string;
+  tier: ServiceTier;
+  owner: { id: string; name: string } | null;
+  /** Null when no check applies or none has run. */
+  score: number | null;
+  failingCheckIds: string[];
+}
+
+export interface ScorecardSummaryResponse {
+  /** Mean of the scored services' scores, 0-100. Null when nothing is scored. */
+  averageScore: number | null;
+  serviceCount: number;
+  scoredServiceCount: number;
+  /** Enabled checks only, heaviest first. */
+  checks: ScorecardSummaryCheck[];
+  /** Lowest score first; unscored services last. */
+  services: ScorecardSummaryService[];
+}
+
+/** A check whose outcome now differs from the start of the period. */
+export interface ScorecardChange {
+  serviceId: string;
+  serviceName: string;
+  tier: ServiceTier;
+  owner: { id: string; name: string } | null;
+  checkId: string;
+  checkLabel: string;
+  message: string | null;
+  changedAt: string;
+}
+
+export interface ScorecardChangesResponse {
+  /** Start of the period the current outcomes are compared with. */
+  since: string;
+  /** Passing then, failing now. Newest first. */
+  worse: ScorecardChange[];
+  /** Failing then, passing now. Newest first. */
+  better: ScorecardChange[];
+}
+
+export interface ScorecardTrendPoint {
+  at: string;
+  /** Null before any service had a score. */
+  averageScore: number | null;
+  scoredServiceCount: number;
+}
+
+export interface ScorecardTrendResponse {
+  /** One point a day, oldest first; the last is now. */
+  points: ScorecardTrendPoint[];
+}
+
 export type LogLevel = 'trace' | 'debug' | 'info' | 'warn' | 'error';
 
 export interface ServiceLogEntry {

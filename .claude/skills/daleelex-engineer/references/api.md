@@ -99,7 +99,9 @@ tools. Nothing is persisted. Errors: `assistant_not_configured` 503, `assistant_
 
 ```
 GET    /api/v1/scorecards/checks           List all registered checks
-GET    /api/v1/scorecards/summary          Aggregate pass rate across the catalog
+GET    /api/v1/scorecards/summary          Every service's score and each check's pass rate
+GET    /api/v1/scorecards/changes?days=30  Checks that got worse or better over the period
+GET    /api/v1/scorecards/trend?days=30    Average score per day over the period
 ```
 
 ### Admin

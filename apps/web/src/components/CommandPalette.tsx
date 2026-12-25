@@ -38,6 +38,13 @@ const PAGES: PaletteItem[] = [
     to: '/docs',
   },
   {
+    key: 'page:scorecards',
+    group: 'Pages',
+    title: 'Scorecards',
+    subtitle: 'Scores and failing checks',
+    to: '/scorecards',
+  },
+  {
     key: 'page:health',
     group: 'Pages',
     title: 'Readiness',
