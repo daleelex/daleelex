@@ -82,6 +82,8 @@ Apply migrations and seed sample data:
 pnpm db:migrate && pnpm db:seed
 ```
 
+For a fuller catalogue (15 teams, 80 services, docs, made-up people and scorecard history), also run `pnpm db:seed:demo`. It only adds rows that are missing, so re-running it keeps your edits, and it refuses a non-local database unless you pass `--allow-remote`.
+
 Start everything:
 
 ```bash
@@ -181,6 +183,7 @@ Request and response types live in `packages/shared` so the API and the web app 
 | Start Postgres | `pnpm db:up` |
 | New DB migration | `pnpm db:migrate` |
 | Seed the database | `pnpm db:seed` |
+| Add the large demo data set | `pnpm db:seed:demo` |
 | Sync repository docs | `pnpm docs:sync` |
 | Run one workspace's tests | `pnpm --filter @daleelex/api test` |
 | Browser e2e suite | `pnpm --filter @daleelex/web e2e` |
