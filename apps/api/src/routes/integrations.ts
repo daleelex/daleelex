@@ -52,35 +52,44 @@ export async function integrationsRoute(app: FastifyInstance) {
     },
   );
 
-  app.put('/integrations/jenkins', async (request, reply): Promise<JenkinsConfigResponse> => {
-    const body = request.body as JenkinsConfigRequest;
+  // Writes are admin-only for the same reasons as Loki's below.
+  app.put(
+    '/integrations/jenkins',
+    { preHandler: requireClerkAdmin },
+    async (request, reply): Promise<JenkinsConfigResponse> => {
+      const body = request.body as JenkinsConfigRequest;
 
-    if (!body?.baseUrl?.trim()) {
-      reply.status(400);
-      return reply.send({ error: 'baseUrl is required' });
-    }
+      if (!body?.baseUrl?.trim()) {
+        reply.status(400);
+        return reply.send({ error: 'baseUrl is required' });
+      }
 
-    try {
-      await saveJenkinsConfig(body.baseUrl, body.username, body.token);
-    } catch (error) {
-      reply.status(error instanceof JenkinsConfigError ? error.statusCode : 500);
-      const message = error instanceof Error ? error.message : 'Failed to save config';
-      return reply.send({ error: message });
-    }
+      try {
+        await saveJenkinsConfig(body.baseUrl, body.username, body.token);
+      } catch (error) {
+        reply.status(error instanceof JenkinsConfigError ? error.statusCode : 500);
+        const message = error instanceof Error ? error.message : 'Failed to save config';
+        return reply.send({ error: message });
+      }
 
-    return getJenkinsConfig();
-  });
+      return getJenkinsConfig();
+    },
+  );
 
-  app.post('/integrations/jenkins/test', async (request, reply): Promise<JenkinsTestResponse> => {
-    const body = request.body as JenkinsConfigRequest;
+  app.post(
+    '/integrations/jenkins/test',
+    { preHandler: requireClerkAdmin },
+    async (request, reply): Promise<JenkinsTestResponse> => {
+      const body = request.body as JenkinsConfigRequest;
 
-    if (!body?.baseUrl?.trim()) {
-      reply.status(400);
-      return reply.send({ error: 'baseUrl is required' });
-    }
+      if (!body?.baseUrl?.trim()) {
+        reply.status(400);
+        return reply.send({ error: 'baseUrl is required' });
+      }
 
-    return testJenkinsConnection(body.baseUrl, body.username, body.token);
-  });
+      return testJenkinsConnection(body.baseUrl, body.username, body.token);
+    },
+  );
 
   // Loki routes are admin-only: they decide where every service's logs come from, and
   // the test endpoint makes this server fetch a caller-supplied URL.

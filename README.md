@@ -279,8 +279,8 @@ All routes are served under the `/api/v1` prefix.
 | `GET` | `/me` | signed in | The current Clerk user as the portal sees them. |
 | `POST` | `/assistant/query` | signed in | Ask the read-only assistant a question; see [Assistant](#assistant). |
 | `GET` | `/integrations/jenkins` | signed in | Current Jenkins configuration. |
-| `PUT` | `/integrations/jenkins` | — | Update Jenkins configuration. |
-| `POST` | `/integrations/jenkins/test` | — | Test a Jenkins connection. |
+| `PUT` | `/integrations/jenkins` | admin | Update Jenkins configuration. |
+| `POST` | `/integrations/jenkins/test` | admin | Test a Jenkins connection. |
 | `GET` | `/integrations/jenkins/health` | signed in | Jenkins reachability for the Health & SLO page. |
 | `GET` | `/integrations/loki` | admin | Current Loki configuration and where it comes from. |
 | `PUT` | `/integrations/loki` | admin | Save the Loki URL and service label. |

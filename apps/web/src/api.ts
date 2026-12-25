@@ -56,18 +56,6 @@ async function get<T>(path: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-async function put<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) {
-    throw await toApiError(res);
-  }
-  return res.json() as Promise<T>;
-}
-
 async function del(path: string, token?: string): Promise<void> {
   const res = await fetch(`${BASE}${path}`, {
     method: 'DELETE',
@@ -202,10 +190,10 @@ export const api = {
     getWithAuth<JenkinsHealthResponse>('/integrations/jenkins/health', token),
   jenkinsConfig: (token: string) =>
     getWithAuth<JenkinsConfigResponse>('/integrations/jenkins', token),
-  saveJenkinsConfig: (body: JenkinsConfigRequest) =>
-    put<JenkinsConfigResponse>('/integrations/jenkins', body),
-  testJenkinsConnection: (body: JenkinsConfigRequest) =>
-    post<JenkinsTestResponse>('/integrations/jenkins/test', body),
+  saveJenkinsConfig: (body: JenkinsConfigRequest, token: string) =>
+    sendWithAuth<JenkinsConfigResponse>('PUT', '/integrations/jenkins', token, body),
+  testJenkinsConnection: (body: JenkinsConfigRequest, token: string) =>
+    postWithAuth<JenkinsTestResponse>('/integrations/jenkins/test', body, token),
   lokiConfig: (token: string) => getWithAuth<LokiConfigResponse>('/integrations/loki', token),
   saveLokiConfig: (body: LokiConfigRequest, token: string) =>
     sendWithAuth<LokiConfigResponse>('PUT', '/integrations/loki', token, body),
