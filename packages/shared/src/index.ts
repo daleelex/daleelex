@@ -119,6 +119,18 @@ export interface ScorecardChangesResponse {
   better: ScorecardChange[];
 }
 
+export interface ScorecardTrendPoint {
+  at: string;
+  /** Null before any service had a score. */
+  averageScore: number | null;
+  scoredServiceCount: number;
+}
+
+export interface ScorecardTrendResponse {
+  /** One point a day, oldest first; the last is now. */
+  points: ScorecardTrendPoint[];
+}
+
 export type LogLevel = 'trace' | 'debug' | 'info' | 'warn' | 'error';
 
 export interface ServiceLogEntry {

@@ -35,7 +35,7 @@ describe('scorecard period routes', () => {
     mocks.queryRaw.mockResolvedValue([]);
   });
 
-  describe.each(['/scorecards/changes'])('%s', (path) => {
+  describe.each(['/scorecards/changes', '/scorecards/trend'])('%s', (path) => {
     it.each(['0', '366', '1.5', 'week', ''])('rejects days=%s', async (days) => {
       const response = await get(`${path}?days=${days}`);
 
@@ -51,5 +51,11 @@ describe('scorecard period routes', () => {
       const since = mocks.queryRaw.mock.calls[0]![1] as Date;
       expect(Math.round((Date.now() - since.getTime()) / 86_400_000)).toBe(30);
     });
+  });
+
+  it('returns one trend point a day, including both ends', async () => {
+    const response = await get('/scorecards/trend?days=90');
+
+    expect(response.json().points).toHaveLength(91);
   });
 });

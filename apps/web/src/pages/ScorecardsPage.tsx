@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ScorecardSummaryCheck, ScorecardSummaryService } from '@daleelex/shared';
 import { api } from '../api';
 import { ScorecardChanges } from '../components/ScorecardChanges';
+import { ScorecardTrend } from '../components/ScorecardTrend';
 import { ServiceDrawer } from '../components/ServiceDrawer';
 import {
   filterScorecardServices,
@@ -96,6 +97,7 @@ export function ScorecardsPage() {
                 {data.scoredServiceCount} of {data.serviceCount} services scored
               </div>
             </div>
+            <ScorecardTrend days={days} />
           </section>
 
           <ScorecardChanges days={days} onOpen={openService} />

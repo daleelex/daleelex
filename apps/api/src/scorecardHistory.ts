@@ -1,4 +1,5 @@
-import type { ScorecardChange, ServiceTier } from '@daleelex/shared';
+import type { ScorecardChange, ScorecardTrendPoint, ServiceTier } from '@daleelex/shared';
+import { averageScore, weightedScore } from './scorecard.js';
 import type { EnabledCheckRow, ScorecardServiceRow } from './scorecardSummary.js';
 
 /** One stored outcome. The ingestor writes a row only when an outcome changes. */
@@ -74,4 +75,52 @@ function groupByPair(history: readonly HistoryRow[]) {
     else pairs.set(key, [row]);
   }
   return pairs;
+}
+
+/**
+ * The average score once a day from `since` to `until`, replayed from history.
+ *
+ * Uses today's services, checks and weights throughout, because how those
+ * changed is not recorded. A service counts from its first result onwards.
+ * `history` must be oldest first and include where each check stood at `since`.
+ */
+export function buildScorecardTrend(
+  services: readonly ScorecardServiceRow[],
+  checks: readonly EnabledCheckRow[],
+  history: readonly HistoryRow[],
+  since: Date,
+  until: Date,
+): ScorecardTrendPoint[] {
+  const weights = new Map(checks.map((check) => [check.id, check.weight]));
+  const outcomes = new Map(services.map((service) => [service.id, new Map<string, string>()]));
+  const scores = new Map<string, number | null>();
+  const points: ScorecardTrendPoint[] = [];
+  let next = 0;
+
+  for (let at = since.getTime(); at <= until.getTime(); at += DAY_MS) {
+    const changed = new Set<string>();
+    for (; next < history.length && history[next]!.ranAt.getTime() <= at; next += 1) {
+      const row = history[next]!;
+      const current = outcomes.get(row.serviceId);
+      if (!current || !weights.has(row.checkId)) continue;
+      current.set(row.checkId, row.status);
+      changed.add(row.serviceId);
+    }
+    for (const serviceId of changed) {
+      const results = [...outcomes.get(serviceId)!].map(([checkId, status]) => ({
+        status,
+        weight: weights.get(checkId)!,
+      }));
+      scores.set(serviceId, weightedScore(results));
+    }
+
+    const current = [...scores.values()];
+    points.push({
+      at: new Date(at).toISOString(),
+      averageScore: averageScore(current),
+      scoredServiceCount: current.filter((score) => score !== null).length,
+    });
+  }
+
+  return points;
 }

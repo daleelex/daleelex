@@ -1,9 +1,13 @@
 import type { FastifyInstance } from 'fastify';
-import type { ScorecardChangesResponse, ScorecardSummaryResponse } from '@daleelex/shared';
+import type {
+  ScorecardChangesResponse,
+  ScorecardSummaryResponse,
+  ScorecardTrendResponse,
+} from '@daleelex/shared';
 import { sendApiError } from '../apiError.js';
 import { requireClerkUser } from '../clerkAuth.js';
 import { prisma } from '../db.js';
-import { buildScorecardChanges, DAY_MS } from '../scorecardHistory.js';
+import { buildScorecardChanges, buildScorecardTrend, DAY_MS } from '../scorecardHistory.js';
 import { fetchLatestScorecardResults, fetchScorecardHistory } from '../scorecardQueries.js';
 import { buildScorecardSummary } from '../scorecardSummary.js';
 
@@ -68,6 +72,24 @@ export async function scorecardsRoute(app: FastifyInstance) {
         since: since.toISOString(),
         ...buildScorecardChanges(services, checks, history, since),
       };
+    },
+  );
+
+  app.get<{ Querystring: PeriodQuerystring }>(
+    '/scorecards/trend',
+    periodOptions,
+    async (req, reply): Promise<ScorecardTrendResponse | void> => {
+      if (req.validationError) {
+        return sendApiError(req, reply, 422, 'validation_failed', INVALID_PERIOD);
+      }
+      const until = new Date();
+      const since = new Date(until.getTime() - req.query.days * DAY_MS);
+      const [services, checks, history] = await Promise.all([
+        fetchServices(),
+        fetchEnabledChecks(),
+        fetchScorecardHistory(since),
+      ]);
+      return { points: buildScorecardTrend(services, checks, history, since, until) };
     },
   );
 }

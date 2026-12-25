@@ -87,6 +87,9 @@
 
 /* ── Average score ──────────────────────────────────────────────────────── */
 .sc-overview {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  gap: 24px;
   padding: 20px;
 }
 
@@ -276,6 +279,10 @@
 }
 
 @media (max-width: 900px) {
+  .sc-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .sc-body {
     padding: 20px 16px 32px;
   }

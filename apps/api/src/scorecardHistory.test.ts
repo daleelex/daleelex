@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildScorecardChanges, type HistoryRow } from './scorecardHistory.js';
+import { buildScorecardChanges, buildScorecardTrend, type HistoryRow } from './scorecardHistory.js';
 
 const SINCE = new Date('2026-12-01T00:00:00.000Z');
 const services = [{ id: 'svc', name: 'Service', tier: 1, owner: null }];
@@ -106,5 +106,58 @@ describe('buildScorecardChanges', () => {
         row('2026-12-10', 'fail', off),
       ),
     ).toEqual(NONE);
+  });
+});
+
+describe('buildScorecardTrend', () => {
+  const UNTIL = new Date('2026-12-04T00:00:00.000Z');
+  const two = [...services, { id: 'new', name: 'New', tier: 2, owner: null }];
+  const trend = (...history: HistoryRow[]) =>
+    buildScorecardTrend(two, checks, history, SINCE, UNTIL).map((point) => [
+      point.averageScore,
+      point.scoredServiceCount,
+    ]);
+
+  it('carries an outcome forward until it changes', () => {
+    expect(trend(row('2026-11-01', 'pass'), row('2026-12-03', 'fail'))).toEqual([
+      [100, 1],
+      [100, 1],
+      [0, 1],
+      [0, 1],
+    ]);
+  });
+
+  it('counts a service only from its first result', () => {
+    expect(
+      trend(row('2026-11-01', 'pass'), row('2026-12-02', 'fail', { serviceId: 'new' })),
+    ).toEqual([
+      [100, 1],
+      [50, 2],
+      [50, 2],
+      [50, 2],
+    ]);
+  });
+
+  it('is null, not zero, before anything was scored', () => {
+    expect(trend(row('2026-12-04', 'pass'))).toEqual([
+      [null, 0],
+      [null, 0],
+      [null, 0],
+      [100, 1],
+    ]);
+  });
+
+  it('drops a service from the average once its checks stop applying', () => {
+    expect(trend(row('2026-11-01', 'pass'), row('2026-12-04', 'skip')).pop()).toEqual([null, 0]);
+  });
+
+  it('ignores deleted services and disabled checks', () => {
+    expect(
+      trend(
+        row('2026-11-01', 'pass'),
+        row('2026-11-01', 'fail', { serviceId: 'deleted' }),
+        row('2026-11-01', 'fail', { checkId: 'disabled' }),
+      )[0],
+    ).toEqual([100, 1]);
   });
 });
