@@ -110,6 +110,10 @@ Each app loads a plain `.env` from its own directory (`apps/api/src/env.ts` does
 | `JENKINS_BASE_URL` | no | Jenkins instance for the health integration. |
 | `JENKINS_USERNAME` | no | Jenkins user for API calls. |
 | `JENKINS_API_TOKEN` | no | Jenkins API token (not the account password). |
+| `ASSISTANT_BASE_URL` | for the assistant | Ollama-compatible model endpoint, e.g. `http://10.0.0.5:11434`. Keep it private: only the API calls it. Unset → the assistant answers `503 assistant_not_configured`. |
+| `ASSISTANT_MODEL` | for the assistant | Model name the endpoint serves, e.g. a small instruct model. |
+| `ASSISTANT_TIMEOUT_MS` | no | How long to wait for an answer. Defaults to `60000`. |
+| `ASSISTANT_MAX_CONCURRENCY` | no | Answers generated at once; beyond it, `503 assistant_overloaded`. Defaults to `2`. |
 | `DALEELEX_ADMIN_API_TOKEN` | no | Static-token admin guard (`apps/api/src/auth.ts`). Route authorization is Clerk-based today — see [Authentication and authorization](#authentication-and-authorization). |
 
 ### `apps/web/.env`
@@ -271,6 +275,7 @@ All routes are served under the `/api/v1` prefix.
 | `POST` | `/services/:id/docs` | signed in | Upload a document to a service. |
 | `PATCH` | `/services/:id/docs/:docId` | signed in | Edit an uploaded document. |
 | `GET` | `/me` | signed in | The current Clerk user as the portal sees them. |
+| `POST` | `/assistant/query` | signed in | Ask the read-only assistant a question; see [Assistant](#assistant). |
 | `GET` | `/integrations/jenkins` | — | Current Jenkins configuration. |
 | `PUT` | `/integrations/jenkins` | — | Update Jenkins configuration. |
 | `POST` | `/integrations/jenkins/test` | — | Test a Jenkins connection. |
@@ -339,6 +344,16 @@ Each sync reads documents at a stable commit, updates changed pages, and removes
 Each service's Logs tab reads from Grafana Loki. An administrator connects it under **Settings → Integrations → Loki** by entering the Loki URL and the stream label that carries the catalog service ID (`service_id` by default); the change applies immediately, without restarting the API. `LOKI_URL` and `LOKI_SERVICE_LABEL` in the API's environment act as a fallback when nothing is saved. With neither, the Logs tab shows generated sample lines. Loki authentication is not supported yet.
 
 See [docs/LOGS.md](./docs/LOGS.md) for how services label their logs, how to try it locally, and troubleshooting.
+
+## Assistant
+
+The **Ask DaleelEx** button opens a chat drawer that answers questions from the catalogue (services, owners, teams, dependencies, scorecards) and TechDocs, with links to the sources it used. It runs on a self-hosted, Ollama-compatible model, so there is no per-request cost.
+
+For each question the API finds matching records with Postgres full-text search, sends at most ~12,000 characters of that context to the model, and returns the answer with citations. When nothing matches, or the model says the context is not enough, the answer is *"I couldn't find enough information in DaleelEx."* It is read-only by construction: retrieval only reads, the model receives text and no tools, and logs, users and integration settings are never part of the context. Questions and answers are not stored; the conversation lives in the browser tab and each question is answered on its own.
+
+Failures use stable codes: `assistant_not_configured` (503), `assistant_unavailable` (502), `assistant_timeout` (504) and `assistant_overloaded` (503, with `Retry-After`).
+
+To try it locally, run [Ollama](https://ollama.com), pull a small instruct model, and set `ASSISTANT_BASE_URL=http://localhost:11434` and `ASSISTANT_MODEL` in `apps/api/.env`.
 
 ## Jenkins integration
 

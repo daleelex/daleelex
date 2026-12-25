@@ -63,6 +63,19 @@ against PagerDuty or another provider. The endpoint returns `201` with the creat
 empty calculated statistics. Duplicate IDs return `409` with `team_id_conflict`; invalid bodies
 return `422` with `validation_failed`. Both use the standard error envelope and request ID.
 
+### Assistant
+
+```
+POST   /api/v1/assistant/query             Answer a question from the catalogue and TechDocs (signed in)
+```
+
+Body `{ "question": string }`, 1-500 characters (422 `validation_failed` otherwise). Returns
+`{ answer, grounded, citations[] }`; each citation is a service, team or TechDocs page with an
+`asOf` freshness timestamp. `grounded: false` means the fixed "I couldn't find enough information
+in DaleelEx." reply. Read-only: the route only reads the catalogue and the model gets text, no
+tools. Nothing is persisted. Errors: `assistant_not_configured` 503, `assistant_unavailable` 502,
+`assistant_timeout` 504, `assistant_overloaded` 503 with `Retry-After`.
+
 ### Scorecards
 
 ```
