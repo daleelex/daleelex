@@ -9,7 +9,7 @@ import type {
   LokiTestResponse,
 } from '@daleelex/shared';
 import { sendApiError } from '../apiError.js';
-import { requireClerkAdmin } from '../clerkAuth.js';
+import { requireClerkAdmin, requireClerkUser } from '../clerkAuth.js';
 import {
   JenkinsConfigError,
   checkJenkinsHealth,
@@ -36,13 +36,21 @@ const lokiConfigBody = {
 } as const;
 
 export async function integrationsRoute(app: FastifyInstance) {
-  app.get('/integrations/jenkins/health', async (): Promise<JenkinsHealthResponse> => {
-    return checkJenkinsHealth();
-  });
+  app.get(
+    '/integrations/jenkins/health',
+    { preHandler: requireClerkUser },
+    async (): Promise<JenkinsHealthResponse> => {
+      return checkJenkinsHealth();
+    },
+  );
 
-  app.get('/integrations/jenkins', async (): Promise<JenkinsConfigResponse> => {
-    return getJenkinsConfig();
-  });
+  app.get(
+    '/integrations/jenkins',
+    { preHandler: requireClerkUser },
+    async (): Promise<JenkinsConfigResponse> => {
+      return getJenkinsConfig();
+    },
+  );
 
   app.put('/integrations/jenkins', async (request, reply): Promise<JenkinsConfigResponse> => {
     const body = request.body as JenkinsConfigRequest;

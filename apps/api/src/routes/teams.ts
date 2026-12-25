@@ -7,7 +7,7 @@ import type {
 } from '@daleelex/shared';
 import { prisma } from '../db.js';
 import { buildTeamStats, type ScorecardResultRow } from '../teamStats.js';
-import { requireClerkAdmin } from '../clerkAuth.js';
+import { requireClerkAdmin, requireClerkUser } from '../clerkAuth.js';
 import { sendApiError } from '../apiError.js';
 
 interface LatestResultRow {
@@ -267,7 +267,7 @@ export async function teamsRoute(app: FastifyInstance) {
     },
   );
 
-  app.get('/teams', async (): Promise<TeamListResponse> => {
+  app.get('/teams', { preHandler: requireClerkUser }, async (): Promise<TeamListResponse> => {
     const [teams, scorecardResults, unownedServiceCount] = await Promise.all([
       prisma.team.findMany({
         include: {
