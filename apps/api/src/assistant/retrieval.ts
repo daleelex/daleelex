@@ -207,6 +207,16 @@ export function formatDoc(d: DocFacts, terms: readonly string[]): string {
 }
 
 /**
+ * The context budget from `ASSISTANT_MAX_CONTEXT_CHARS`, for hosts too slow to read
+ * the default in time. Anything invalid, or too small to hold a useful source,
+ * falls back to the default.
+ */
+export function maxContextChars(env: NodeJS.ProcessEnv = process.env): number {
+  const value = Number(env.ASSISTANT_MAX_CONTEXT_CHARS);
+  return Number.isInteger(value) && value >= MIN_USEFUL_SOURCE_CHARS ? value : MAX_CONTEXT_CHARS;
+}
+
+/**
  * Fits sources into the context budget in the given order, labelling what fits
  * `S1`, `S2`… A source that doesn't fit whole is truncated if enough of it
  * remains to be useful; after that, nothing more is added.
@@ -337,6 +347,7 @@ export async function retrieveAssistantContext(question: string): Promise<Assist
         text: formatDoc(d, terms),
       })),
     ),
+    maxContextChars(),
   );
 }
 

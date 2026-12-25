@@ -49,6 +49,7 @@ import {
   assembleSources,
   docExcerpt,
   formatService,
+  maxContextChars,
   retrieveAssistantContext,
   searchTerms,
   toTsQuery,
@@ -127,6 +128,13 @@ describe('assistant retrieval', () => {
       'Rotate the signing keys monthly.\n\nKeys live in vault.',
     );
     expect(docExcerpt(md, ['nothing'], 20)).toBe('# Intro\n\nGeneral wo…');
+  });
+
+  it('reads the context budget from the environment, ignoring unusable values', () => {
+    expect(maxContextChars({ ASSISTANT_MAX_CONTEXT_CHARS: '3000' })).toBe(3000);
+    for (const value of [undefined, '', 'lots', '-1', '0', '10', '3000.5']) {
+      expect(maxContextChars({ ASSISTANT_MAX_CONTEXT_CHARS: value })).toBe(12_000);
+    }
   });
 
   it('keeps the context within budget and labels sources in order', () => {
@@ -223,6 +231,30 @@ describe('assistant retrieval', () => {
   });
 });
 
+describe('assistant context budget', () => {
+  it('limits what retrieval returns to the configured size', async () => {
+    vi.stubEnv('ASSISTANT_MAX_CONTEXT_CHARS', '1000');
+    try {
+      queryResults.push([], [{ id: 'team-a' }], []);
+      findManyResults.team = [
+        {
+          id: 'team-a',
+          name: 'A'.repeat(5000),
+          slackChannel: null,
+          onCallSchedule: null,
+          updatedAt,
+          services: [],
+        },
+      ];
+      const sources = await retrieveAssistantContext('Which services does platform own?');
+      expect(sources).toHaveLength(1);
+      expect(sources[0].text).toHaveLength(1000);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});
+
 describe('assistant answers', () => {
   const sources = [
     {
@@ -289,8 +321,23 @@ describe('assistant model client', () => {
     await expect(createOllamaModel(config, fetchImpl).complete(messages)).resolves.toBe('hello');
     const [url, init] = fetchImpl.mock.calls[0];
     expect(url).toBe('http://model:11434/api/chat');
-    expect(JSON.parse(init.body)).toMatchObject({ model: 'm', messages, stream: false });
+    expect(JSON.parse(init.body)).toMatchObject({
+      model: 'm',
+      messages,
+      stream: false,
+      options: { num_predict: 300 },
+      keep_alive: -1,
+    });
     expect(init.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('marks an answer that was cut off at the length cap', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ message: { content: 'It owns ' }, done_reason: 'length' })),
+      );
+    await expect(createOllamaModel(config, fetchImpl).complete(messages)).resolves.toBe('It owns…');
   });
 
   it.each([

@@ -33,6 +33,12 @@ export interface AssistantConfig {
 export const DEFAULT_ASSISTANT_TIMEOUT_MS = 60_000;
 
 /**
+ * Longest answer the model may generate, in tokens (roughly 200 words). Without a
+ * cap, a rambling answer on a CPU-only host can use up the whole timeout.
+ */
+export const MAX_ANSWER_TOKENS = 300;
+
+/**
  * Reads the model endpoint from the environment. Null when the assistant is not
  * configured, so the route can say so instead of failing on the first request.
  * An invalid URL counts as not configured: it can never succeed.
@@ -75,7 +81,9 @@ export function createOllamaModel(
             messages,
             stream: false,
             // Low temperature: the job is to restate the supplied context, not to be creative.
-            options: { temperature: 0.1 },
+            options: { temperature: 0.1, num_predict: MAX_ANSWER_TOKENS },
+            // Negative means never unload: reloading the model costs seconds per question.
+            keep_alive: -1,
           }),
           signal: AbortSignal.timeout(config.timeoutMs),
         });
@@ -121,14 +129,16 @@ export function createOllamaModel(
         );
       }
 
-      const content = (body as { message?: { content?: unknown } } | null)?.message?.content;
+      const result = body as { message?: { content?: unknown }; done_reason?: unknown } | null;
+      const content = result?.message?.content;
       if (typeof content !== 'string') {
         throw new AssistantModelError(
           'assistant_unavailable',
           'The assistant model returned an unexpected response.',
         );
       }
-      return content;
+      // Show that the answer hit the cap rather than letting it look complete.
+      return result?.done_reason === 'length' ? `${content.trimEnd()}…` : content;
     },
   };
 }
