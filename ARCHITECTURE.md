@@ -103,6 +103,11 @@ Each check lives in its own file under `apps/ingestor/src/checks/`. Adding a che
 
 Default checks (in priority order): README present, Owner assigned, Repository accessible, SLO defined, Runbook linked, Vulnerability scan clean.
 
+A result is stored only when a check's outcome changes, so the rows double as history. The
+Scorecards page replays them using today's services, checks and weights, because changes to those
+are not recorded. "Got worse" compares the outcome at the start of the period with the current
+one: skips, first results and message-only changes do not count.
+
 ## Database schema summary
 
 Core tables: `services`, `teams`, `service_dependencies`, `scorecard_checks`, `scorecard_results`, `users`, `links`. Full schema in `apps/api/prisma/schema.prisma`. Every change goes through a Prisma migration — no exceptions, including in dev.

@@ -28,7 +28,7 @@ Internal developer portal and service catalogue. Engineers use it to find every 
 | **Service catalogue** | Every service with its type, tier, lifecycle, language, repository, tags, and links. Services register themselves via a `catalog-info.yaml` in their own repo, or are created directly in the portal. |
 | **Ownership** | Teams own services. Each service shows its owning team; each team page shows what it runs. |
 | **Dependencies** | Services declare the services they depend on, by stable ID. |
-| **Scorecards** | Weighted checks (README present, owner assigned, repository accessible, SLO defined, runbook linked, no open high-severity Dependabot alerts) roll up into a health score per service. |
+| **Scorecards** | Weighted checks (README present, owner assigned, repository accessible, SLO defined, runbook linked, no open high-severity Dependabot alerts) roll up into a health score per service. The Scorecards page shows the whole catalogue: the average over time, what got worse or better, and who is failing each check. |
 | **TechDocs** | Markdown docs published from a service's own repo (`docs/**/*.md`), or uploaded through the portal. |
 | **Readiness** | A checklist per service: SLO target, owner, runbook, dashboard, lifecycle. Declared in the catalog, not measured. |
 | **Logs** | Paged service logs behind a stable query contract, so the backing log source can be swapped without changing the UI. |
@@ -269,6 +269,9 @@ All routes are served under the `/api/v1` prefix.
 | `PATCH` | `/services/:id` | admin | Update a portal-managed service. |
 | `DELETE` | `/services/:id` | admin | Delete a portal-managed service. |
 | `GET` | `/services/:id/scorecard` | signed in | Latest scorecard results for one service. |
+| `GET` | `/scorecards/summary` | signed in | Every service's score and each check's pass rate. |
+| `GET` | `/scorecards/changes` | signed in | Checks that got worse or better over the last `days` (1–365, default 30). |
+| `GET` | `/scorecards/trend` | signed in | Average score per day over the last `days` (1–365, default 30). |
 | `GET` | `/services/:id/logs` | signed in | Paged logs for one service. |
 | `GET` | `/teams` | signed in | List teams. |
 | `POST` | `/teams` | admin | Create a team. |
