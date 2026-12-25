@@ -113,6 +113,7 @@ Each app loads a plain `.env` from its own directory (`apps/api/src/env.ts` does
 | `ASSISTANT_BASE_URL` | for the assistant | Ollama-compatible model endpoint, e.g. `http://10.0.0.5:11434`. Keep it private: only the API calls it. Unset → the assistant answers `503 assistant_not_configured`. |
 | `ASSISTANT_MODEL` | for the assistant | Model name the endpoint serves, e.g. a small instruct model. |
 | `ASSISTANT_TIMEOUT_MS` | no | How long to wait for an answer. Defaults to `60000`. |
+| `ASSISTANT_MAX_CONTEXT_CHARS` | no | Catalogue text sent to the model per question, in characters. Defaults to `12000`; lower it (e.g. `3000`) on a CPU-only host, at the cost of fewer sources per answer. |
 | `ASSISTANT_MAX_CONCURRENCY` | no | Answers generated at once; beyond it, `503 assistant_overloaded`. Defaults to `2`. |
 | `DALEELEX_ADMIN_API_TOKEN` | no | Static-token admin guard (`apps/api/src/auth.ts`). Route authorization is Clerk-based today — see [Authentication and authorization](#authentication-and-authorization). |
 
@@ -349,11 +350,13 @@ See [docs/LOGS.md](./docs/LOGS.md) for how services label their logs, how to try
 
 The **Ask DaleelEx** button opens a chat drawer that answers questions from the catalogue (services, owners, teams, dependencies, scorecards) and TechDocs, with links to the sources it used. It runs on a self-hosted, Ollama-compatible model, so there is no per-request cost.
 
-For each question the API finds matching records with Postgres full-text search, sends at most ~12,000 characters of that context to the model, and returns the answer with citations. When nothing matches, or the model says the context is not enough, the answer is *"I couldn't find enough information in DaleelEx."* It is read-only by construction: retrieval only reads, the model receives text and no tools, and logs, users and integration settings are never part of the context. Questions and answers are not stored; the conversation lives in the browser tab and each question is answered on its own.
+For each question the API finds matching records with Postgres full-text search (plus the full list when the question is about teams or services in general), sends at most ~12,000 characters of that context to the model (`ASSISTANT_MAX_CONTEXT_CHARS`), and returns the answer with citations. When nothing matches, or the model says the context is not enough, the answer is *"I couldn't find enough information in DaleelEx."* It is read-only by construction: retrieval only reads, the model receives text and no tools, and logs, users and integration settings are never part of the context. Questions and answers are not stored; the conversation lives in the browser tab and each question is answered on its own.
 
 Failures use stable codes: `assistant_not_configured` (503), `assistant_unavailable` (502), `assistant_timeout` (504) and `assistant_overloaded` (503, with `Retry-After`).
 
 To try it locally, run [Ollama](https://ollama.com), pull a small instruct model, and set `ASSISTANT_BASE_URL=http://localhost:11434` and `ASSISTANT_MODEL` in `apps/api/.env`.
+
+Answers are capped at 300 tokens, and a capped answer ends in `…`. Each request asks Ollama to keep the model loaded, so it holds its memory until Ollama restarts or `ollama stop <model>` is run.
 
 ## Jenkins integration
 

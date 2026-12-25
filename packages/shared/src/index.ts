@@ -291,11 +291,13 @@ export interface AssistantQueryRequest {
 /**
  * A catalogue record or document the answer was built from. `asOf` is that
  * source's freshness: the catalogue record's last update, the scorecard run,
- * or when the document was fetched. Null when unknown.
+ * or when the document was fetched. Null when unknown, and for `list`, which is read
+ * live from the catalogue.
  */
 export type AssistantCitation =
   | { kind: 'service'; serviceId: string; serviceName: string; asOf: string | null }
   | { kind: 'team'; teamId: string; teamName: string; asOf: string | null }
+  | { kind: 'list'; list: 'teams' | 'services'; asOf: null }
   | {
       kind: 'doc';
       serviceId: string;

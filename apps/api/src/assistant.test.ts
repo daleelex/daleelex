@@ -48,7 +48,9 @@ vi.mock('./db.js', () => ({
 import {
   assembleSources,
   docExcerpt,
+  formatList,
   formatService,
+  maxContextChars,
   retrieveAssistantContext,
   searchTerms,
   toTsQuery,
@@ -129,6 +131,13 @@ describe('assistant retrieval', () => {
     expect(docExcerpt(md, ['nothing'], 20)).toBe('# Intro\n\nGeneral wo…');
   });
 
+  it('reads the context budget from the environment, ignoring unusable values', () => {
+    expect(maxContextChars({ ASSISTANT_MAX_CONTEXT_CHARS: '3000' })).toBe(3000);
+    for (const value of [undefined, '', 'lots', '-1', '0', '10', '3000.5']) {
+      expect(maxContextChars({ ASSISTANT_MAX_CONTEXT_CHARS: value })).toBe(12_000);
+    }
+  });
+
   it('keeps the context within budget and labels sources in order', () => {
     const citation = { kind: 'team' as const, teamId: 't', teamName: 'T', asOf: null };
     const sources = assembleSources(
@@ -148,6 +157,52 @@ describe('assistant retrieval', () => {
   it('returns nothing and queries nothing for a question with no searchable terms', async () => {
     expect(await retrieveAssistantContext('Who is it?')).toEqual([]);
     expect(calls).toEqual([]);
+  });
+
+  it('answers "what teams are there?" from the team list, without searching docs', async () => {
+    findManyResults.team = [
+      { id: 'devops-01', name: 'DevOps' },
+      { id: 'core', name: 'Core' },
+    ];
+
+    expect(await retrieveAssistantContext('what teams are there?')).toEqual([
+      {
+        label: 'S1',
+        citation: { kind: 'list', list: 'teams', asOf: null },
+        text: 'Complete count of teams in DaleelEx: 2\n- DevOps (id: devops-01)\n- Core (id: core)',
+      },
+    ]);
+    expect(calls).toEqual(['team.findMany']);
+  });
+
+  it('lists services with their tier and owner', async () => {
+    findManyResults.service = [
+      { id: 'svc-1', name: 'One', tier: 1, owner: { name: 'DevOps' } },
+      { id: 'svc-2', name: 'Two', tier: 2, owner: null },
+    ];
+
+    const [source] = await retrieveAssistantContext('How many services are there?');
+    expect(source.citation).toEqual({ kind: 'list', list: 'services', asOf: null });
+    expect(source.text).toBe(
+      'Complete count of services in DaleelEx: 2\n' +
+        '- One (id: svc-1), tier 1, owner: DevOps\n' +
+        '- Two (id: svc-2), tier 2, owner: none',
+    );
+  });
+
+  it('does not add a list to a question about one team or service', async () => {
+    const sources = await retrieveAssistantContext('Which team owns the auth service?');
+    expect(sources).toEqual([]);
+    expect(new Set(calls)).toEqual(new Set(['$queryRaw']));
+  });
+
+  it('caps a long list but keeps the true total', () => {
+    const entries = Array.from({ length: 500 }, (_, i) => `Team ${i}`);
+    const text = formatList('teams', entries, 200);
+    expect(text.length).toBeLessThan(250);
+    expect(text).toContain('Complete count of teams in DaleelEx: 500');
+    const shown = text.match(/^- /gm)!.length;
+    expect(text).toContain(`(${500 - shown} more not shown)`);
   });
 
   it('assembles services, teams and TechDocs using only read queries', async () => {
@@ -223,6 +278,30 @@ describe('assistant retrieval', () => {
   });
 });
 
+describe('assistant context budget', () => {
+  it('limits what retrieval returns to the configured size', async () => {
+    vi.stubEnv('ASSISTANT_MAX_CONTEXT_CHARS', '1000');
+    try {
+      queryResults.push([], [{ id: 'team-a' }], []);
+      findManyResults.team = [
+        {
+          id: 'team-a',
+          name: 'A'.repeat(5000),
+          slackChannel: null,
+          onCallSchedule: null,
+          updatedAt,
+          services: [],
+        },
+      ];
+      const sources = await retrieveAssistantContext('What does platform own?');
+      expect(sources).toHaveLength(1);
+      expect(sources[0].text).toHaveLength(1000);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});
+
 describe('assistant answers', () => {
   const sources = [
     {
@@ -289,8 +368,23 @@ describe('assistant model client', () => {
     await expect(createOllamaModel(config, fetchImpl).complete(messages)).resolves.toBe('hello');
     const [url, init] = fetchImpl.mock.calls[0];
     expect(url).toBe('http://model:11434/api/chat');
-    expect(JSON.parse(init.body)).toMatchObject({ model: 'm', messages, stream: false });
+    expect(JSON.parse(init.body)).toMatchObject({
+      model: 'm',
+      messages,
+      stream: false,
+      options: { num_predict: 300 },
+      keep_alive: -1,
+    });
     expect(init.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('marks an answer that was cut off at the length cap', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ message: { content: 'It owns ' }, done_reason: 'length' })),
+      );
+    await expect(createOllamaModel(config, fetchImpl).complete(messages)).resolves.toBe('It owns…');
   });
 
   it.each([

@@ -89,8 +89,8 @@ POST   /api/v1/assistant/query             Answer a question from the catalogue 
 ```
 
 Body `{ "question": string }`, 1-500 characters (422 `validation_failed` otherwise). Returns
-`{ answer, grounded, citations[] }`; each citation is a service, team or TechDocs page with an
-`asOf` freshness timestamp. `grounded: false` means the fixed "I couldn't find enough information
+`{ answer, grounded, citations[] }`; each citation is a service, team, TechDocs page or full
+list (`kind: "list"`), with an `asOf` freshness timestamp (null for lists). `grounded: false` means the fixed "I couldn't find enough information
 in DaleelEx." reply. Read-only: the route only reads the catalogue and the model gets text, no
 tools. Nothing is persisted. Errors: `assistant_not_configured` 503, `assistant_unavailable` 502,
 `assistant_timeout` 504, `assistant_overloaded` 503 with `Retry-After`.

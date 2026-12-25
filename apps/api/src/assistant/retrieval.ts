@@ -11,6 +11,8 @@ const MAX_DOCS = 4;
 const MAX_TERMS = 12;
 const MAX_DESCRIPTION_CHARS = 600;
 const MAX_DOC_EXCERPT_CHARS = 1_800;
+/** Room for a few dozen names, leaving space for other sources on a small budget. */
+const MAX_LIST_CHARS = 1_200;
 /** Don't bother sending a source truncated below this; it would only add noise. */
 const MIN_USEFUL_SOURCE_CHARS = 300;
 
@@ -28,7 +30,7 @@ const STOPWORDS = new Set(
   (
     'a an and are as at be by can do does for from has have how i in is it its me my ' +
     'of on or our please show tell that the their them there this to us we what when ' +
-    'where which who whom whose why will with you your about any all daleelex service services'
+    'where which who whom whose why will with you your about any all daleelex service services team teams list many'
   ).split(' '),
 );
 
@@ -37,6 +39,16 @@ export function searchTerms(question: string): string[] {
   const terms = question.toLowerCase().match(/[a-z0-9]+/g) ?? [];
   const unique = [...new Set(terms.filter((t) => t.length >= 2 && !STOPWORDS.has(t)))];
   return unique.slice(0, MAX_TERMS);
+}
+
+/**
+ * The full lists a question asks about: "what teams are there?" names no record, so
+ * matching its words against records finds nothing useful. Plurals only: "which team
+ * owns auth?" is about one record, which search finds.
+ */
+export function requestedLists(question: string): ('teams' | 'services')[] {
+  const words = new Set(question.toLowerCase().match(/[a-z0-9]+/g) ?? []);
+  return (['teams', 'services'] as const).filter((list) => words.has(list));
 }
 
 /**
@@ -188,6 +200,26 @@ export function formatTeam(t: TeamFacts): string {
   return lines.join('\n');
 }
 
+/** The total, then as many entries as fit; says how many were left out. */
+export function formatList(
+  list: 'teams' | 'services',
+  entries: readonly string[],
+  maxChars = MAX_LIST_CHARS,
+): string {
+  const lines = [`Complete count of ${list} in DaleelEx: ${entries.length}`];
+  let used = lines[0].length;
+  let shown = 0;
+  for (const entry of entries) {
+    const line = `- ${entry}`;
+    if (used + line.length + 1 > maxChars) break;
+    lines.push(line);
+    used += line.length + 1;
+    shown++;
+  }
+  if (shown < entries.length) lines.push(`(${entries.length - shown} more not shown)`);
+  return lines.join('\n');
+}
+
 export interface DocFacts {
   id: number;
   title: string;
@@ -204,6 +236,16 @@ export function formatDoc(d: DocFacts, terms: readonly string[]): string {
     'Excerpt:',
     docExcerpt(d.contentMd, terms),
   ].join('\n');
+}
+
+/**
+ * The context budget from `ASSISTANT_MAX_CONTEXT_CHARS`, for hosts too slow to read
+ * the default in time. Anything invalid, or too small to hold a useful source,
+ * falls back to the default.
+ */
+export function maxContextChars(env: NodeJS.ProcessEnv = process.env): number {
+  const value = Number(env.ASSISTANT_MAX_CONTEXT_CHARS);
+  return Number.isInteger(value) && value >= MIN_USEFUL_SOURCE_CHARS ? value : MAX_CONTEXT_CHARS;
 }
 
 /**
@@ -248,13 +290,21 @@ function interleave(teams: Candidate[], services: Candidate[], docs: Candidate[]
 
 /**
  * Finds the catalogue records and TechDocs most relevant to a question, using
- * Postgres full-text matching, and returns them as bounded, labelled context.
+ * Postgres full-text matching, and returns them as bounded, labelled context. A
+ * question about teams or services in general also gets the full list, first.
  *
  * Read-only by design: only SELECTs and findMany. Logs, integration configs and
  * users are never queried.
  */
 export async function retrieveAssistantContext(question: string): Promise<AssistantSource[]> {
-  const terms = searchTerms(question);
+  const [lists, matches] = await Promise.all([
+    Promise.all(requestedLists(question).map(loadList)),
+    findMatches(searchTerms(question)),
+  ]);
+  return assembleSources([...lists, ...matches], maxContextChars());
+}
+
+async function findMatches(terms: readonly string[]): Promise<Candidate[]> {
   if (terms.length === 0) return [];
   const tsQuery = toTsQuery(terms);
 
@@ -309,35 +359,52 @@ export async function retrieveAssistantContext(question: string): Promise<Assist
     loadDocs(docHits.map((h) => h.id)),
   ]);
 
-  return assembleSources(
-    interleave(
-      teams.map((t) => ({
-        citation: { kind: 'team' as const, teamId: t.id, teamName: t.name, asOf: iso(t.updatedAt) },
-        text: formatTeam(t),
-      })),
-      services.map((s) => ({
-        citation: {
-          kind: 'service' as const,
-          serviceId: s.id,
-          serviceName: s.name,
-          asOf: iso(s.updatedAt),
-        },
-        text: formatService(s),
-      })),
-      docs.map((d) => ({
-        citation: {
-          kind: 'doc' as const,
-          serviceId: d.service.id,
-          serviceName: d.service.name,
-          docId: d.id,
-          title: d.title,
-          path: d.path,
-          asOf: iso(d.fetchedAt),
-        },
-        text: formatDoc(d, terms),
-      })),
-    ),
+  return interleave(
+    teams.map((t) => ({
+      citation: { kind: 'team' as const, teamId: t.id, teamName: t.name, asOf: iso(t.updatedAt) },
+      text: formatTeam(t),
+    })),
+    services.map((s) => ({
+      citation: {
+        kind: 'service' as const,
+        serviceId: s.id,
+        serviceName: s.name,
+        asOf: iso(s.updatedAt),
+      },
+      text: formatService(s),
+    })),
+    docs.map((d) => ({
+      citation: {
+        kind: 'doc' as const,
+        serviceId: d.service.id,
+        serviceName: d.service.name,
+        docId: d.id,
+        title: d.title,
+        path: d.path,
+        asOf: iso(d.fetchedAt),
+      },
+      text: formatDoc(d, terms),
+    })),
   );
+}
+
+async function loadList(list: 'teams' | 'services'): Promise<Candidate> {
+  const entries =
+    list === 'teams'
+      ? (
+          await prisma.team.findMany({
+            select: { id: true, name: true },
+            orderBy: { name: 'asc' },
+          })
+        ).map(nameAndId)
+      : (
+          await prisma.service.findMany({
+            where: { deletedAt: null },
+            select: { id: true, name: true, tier: true, owner: { select: { name: true } } },
+            orderBy: [{ tier: 'asc' }, { name: 'asc' }],
+          })
+        ).map((s) => `${nameAndId(s)}, tier ${s.tier}, owner: ${s.owner?.name ?? 'none'}`);
+  return { citation: { kind: 'list', list, asOf: null }, text: formatList(list, entries) };
 }
 
 async function loadServices(ids: string[]): Promise<ServiceFacts[]> {

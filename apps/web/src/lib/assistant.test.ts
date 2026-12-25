@@ -23,6 +23,12 @@ describe('assistant citations', () => {
     ).toBe('/docs?service=svc-1&doc=4');
   });
 
+  it('link and label the full lists', () => {
+    expect(citationHref({ kind: 'list', list: 'teams', asOf: null })).toBe('/teams');
+    expect(citationHref({ kind: 'list', list: 'services', asOf: null })).toBe('/services');
+    expect(citationLabel({ kind: 'list', list: 'teams', asOf: null })).toBe('All teams');
+  });
+
   it('label docs with their service', () => {
     expect(
       citationLabel({
