@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ScorecardSummaryService } from '@daleelex/shared';
-import { filterScorecardServices, passRate, UNOWNED } from './scorecards';
+import { filterScorecardServices, parsePeriod, passRate, UNOWNED } from './scorecards';
 
 const service = (
   serviceId: string,
@@ -44,5 +44,13 @@ describe('filterScorecardServices', () => {
 
   it('finds services without an owner', () => {
     expect(ids({ owner: UNOWNED })).toEqual(['b']);
+  });
+});
+
+describe('parsePeriod', () => {
+  it('accepts the periods on offer and falls back to 30 days', () => {
+    expect(parsePeriod('90')).toBe(90);
+    expect(parsePeriod(null)).toBe(30);
+    expect(parsePeriod('9999')).toBe(30);
   });
 });

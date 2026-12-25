@@ -1,4 +1,5 @@
 import { prisma } from './db.js';
+import type { HistoryRow } from './scorecardHistory.js';
 import type { ScorecardResultRow } from './teamStats.js';
 
 interface LatestResultRow {
@@ -31,4 +32,44 @@ export async function fetchLatestScorecardResults(): Promise<ScorecardResultRow[
   `;
 
   return rows.map(({ weight, enabled, ...row }) => ({ ...row, check: { weight, enabled } }));
+}
+
+/**
+ * Every outcome recorded after `since`, plus what each service's checks stood at
+ * on that date: the latest row, and the latest one that was not a skip. Oldest first.
+ */
+export function fetchScorecardHistory(since: Date): Promise<HistoryRow[]> {
+  // UNION, not UNION ALL: the two "stood at" rows are usually the same row.
+  return prisma.$queryRaw<HistoryRow[]>`
+    SELECT
+      service_id AS "serviceId",
+      check_id   AS "checkId",
+      status,
+      message,
+      ran_at     AS "ranAt"
+    FROM (
+      (
+        SELECT DISTINCT ON (service_id, check_id)
+          id, service_id, check_id, status, message, ran_at
+        FROM scorecard_results
+        WHERE ran_at <= ${since}
+        ORDER BY service_id, check_id, ran_at DESC
+      )
+      UNION
+      (
+        SELECT DISTINCT ON (service_id, check_id)
+          id, service_id, check_id, status, message, ran_at
+        FROM scorecard_results
+        WHERE ran_at <= ${since} AND status <> 'skip'
+        ORDER BY service_id, check_id, ran_at DESC
+      )
+      UNION
+      (
+        SELECT id, service_id, check_id, status, message, ran_at
+        FROM scorecard_results
+        WHERE ran_at > ${since}
+      )
+    ) history
+    ORDER BY ran_at, id
+  `;
 }

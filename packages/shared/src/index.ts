@@ -98,6 +98,27 @@ export interface ScorecardSummaryResponse {
   services: ScorecardSummaryService[];
 }
 
+/** A check whose outcome now differs from the start of the period. */
+export interface ScorecardChange {
+  serviceId: string;
+  serviceName: string;
+  tier: ServiceTier;
+  owner: { id: string; name: string } | null;
+  checkId: string;
+  checkLabel: string;
+  message: string | null;
+  changedAt: string;
+}
+
+export interface ScorecardChangesResponse {
+  /** Start of the period the current outcomes are compared with. */
+  since: string;
+  /** Passing then, failing now. Newest first. */
+  worse: ScorecardChange[];
+  /** Failing then, passing now. Newest first. */
+  better: ScorecardChange[];
+}
+
 export type LogLevel = 'trace' | 'debug' | 'info' | 'warn' | 'error';
 
 export interface ServiceLogEntry {

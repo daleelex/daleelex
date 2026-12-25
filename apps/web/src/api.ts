@@ -28,6 +28,7 @@ import type {
   TeamMemberListResponse,
   ServiceScorecardResponse,
   ScorecardSummaryResponse,
+  ScorecardChangesResponse,
   AssistantQueryRequest,
   AssistantQueryResponse,
 } from '@daleelex/shared';
@@ -174,6 +175,8 @@ export const api = {
     ),
   scorecardSummary: (token: string) =>
     getWithAuth<ScorecardSummaryResponse>('/scorecards/summary', token),
+  scorecardChanges: (days: number, token: string) =>
+    getWithAuth<ScorecardChangesResponse>(`/scorecards/changes?days=${days}`, token),
   techDocsIndex: (token: string) => getWithAuth<TechDocsIndexResponse>('/docs', token),
   serviceDocs: (serviceId: string, token: string) =>
     getWithAuth<ServiceDocListResponse>(`/services/${serviceId}/docs`, token),

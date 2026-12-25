@@ -3,8 +3,15 @@ import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ScorecardSummaryCheck, ScorecardSummaryService } from '@daleelex/shared';
 import { api } from '../api';
+import { ScorecardChanges } from '../components/ScorecardChanges';
 import { ServiceDrawer } from '../components/ServiceDrawer';
-import { filterScorecardServices, passRate, UNOWNED } from '../lib/scorecards';
+import {
+  filterScorecardServices,
+  parsePeriod,
+  passRate,
+  PERIODS,
+  UNOWNED,
+} from '../lib/scorecards';
 import { useWithToken } from '../lib/useWithToken';
 import './ScorecardsPage.css';
 
@@ -12,6 +19,8 @@ export function ScorecardsPage() {
   const withToken = useWithToken();
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
+
+  const days = parsePeriod(params.get('days'));
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['scorecards', 'summary'],
@@ -41,11 +50,25 @@ export function ScorecardsPage() {
   return (
     <div className="sc-body">
       <header className="sc-head">
-        <h1 className="sc-title">Scorecards</h1>
-        <p className="sc-sub">
-          Automated checks run against every service, weighted by importance. A service’s score is
-          the share of the checks that apply to it which pass.
-        </p>
+        <div>
+          <h1 className="sc-title">Scorecards</h1>
+          <p className="sc-sub">
+            Automated checks run against every service, weighted by importance. A service’s score is
+            the share of the checks that apply to it which pass.
+          </p>
+        </div>
+        <div className="sc-period" role="group" aria-label="Period">
+          {PERIODS.map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={value === days}
+              onClick={() => setParam('days', value === PERIODS[0] ? null : String(value))}
+            >
+              {value} days
+            </button>
+          ))}
+        </div>
       </header>
 
       {isLoading && <p className="sc-empty">Loading scorecards…</p>}
@@ -74,6 +97,8 @@ export function ScorecardsPage() {
               </div>
             </div>
           </section>
+
+          <ScorecardChanges days={days} onOpen={openService} />
 
           <section className="sc-panel" aria-labelledby="sc-checks-title">
             <div className="sc-panel-head">

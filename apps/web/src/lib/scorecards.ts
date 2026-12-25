@@ -20,3 +20,10 @@ export function filterScorecardServices(
       (!filter.checkId || service.failingCheckIds.includes(filter.checkId)),
   );
 }
+
+export const PERIODS = [30, 90] as const;
+
+/** The period in the URL, or the default when it is missing or not one on offer. */
+export function parsePeriod(value: string | null): number {
+  return PERIODS.find((days) => String(days) === value) ?? PERIODS[0];
+}

@@ -53,6 +53,7 @@ const CATALOGUE_READS = [
   '/api/v1/services',
   '/api/v1/services/:id/scorecard',
   '/api/v1/scorecards/summary',
+  '/api/v1/scorecards/changes',
   '/api/v1/teams',
   '/api/v1/docs',
   '/api/v1/services/:id/docs',
