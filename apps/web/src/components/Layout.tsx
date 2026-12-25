@@ -22,6 +22,13 @@ const NAV_ITEMS = [
   },
   { to: '/teams', label: 'Teams', icon: <TeamsIcon />, countKey: 'teams', end: false },
   { to: '/docs', label: 'TechDocs', icon: <DocsIcon />, countKey: 'docs', end: false },
+  {
+    to: '/scorecards',
+    label: 'Scorecards',
+    icon: <ScorecardIcon />,
+    countKey: null,
+    end: false,
+  },
   { to: '/health', label: 'Readiness', icon: <HealthIcon />, countKey: null, end: false },
 ] as const;
 
@@ -298,6 +305,22 @@ function GraphIcon() {
       <rect x="16" y="3" width="6" height="6" rx="1.5" />
       <rect x="16" y="15" width="6" height="6" rx="1.5" />
       <path d="M8 12h3a2 2 0 0 0 2-2V8a2 2 0 0 1 2-2h1M13 14v2a2 2 0 0 0 2 2h1" />
+    </svg>
+  );
+}
+function ScorecardIcon() {
+  return (
+    <svg
+      width="17"
+      height="17"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M4 20V11M12 20V4M20 20v-6" />
     </svg>
   );
 }

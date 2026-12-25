@@ -8,6 +8,7 @@ const PAGE_LABELS: Record<string, string> = {
   '/services': 'Catalog',
   '/teams': 'Teams',
   '/docs': 'TechDocs',
+  '/scorecards': 'Scorecards',
   '/health': 'Readiness',
   '/settings': 'Settings',
 };

@@ -10,6 +10,7 @@ import { integrationsRoute } from './routes/integrations.js';
 import { meRoute } from './routes/me.js';
 import { serviceLogsRoute } from './routes/serviceLogs.js';
 import { serviceScorecardRoute } from './routes/serviceScorecard.js';
+import { scorecardsRoute } from './routes/scorecards.js';
 import { assistantRoute } from './routes/assistant.js';
 import { createLogSourceResolver } from './integrations/loki.js';
 
@@ -28,6 +29,7 @@ export async function registerApi(app: FastifyInstance) {
   app.register(integrationsRoute, { prefix: '/api/v1' });
   app.register(meRoute, { prefix: '/api/v1' });
   app.register(serviceScorecardRoute, { prefix: '/api/v1' });
+  app.register(scorecardsRoute, { prefix: '/api/v1' });
   app.register(assistantRoute, { prefix: '/api/v1' });
   // Real logs when a Loki is configured (Settings → Integrations, or LOKI_URL as the
   // fallback); otherwise the mock, so local dev without Loki still has a working Logs

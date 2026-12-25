@@ -8,6 +8,7 @@ import { HomePage } from './pages/HomePage';
 import { ServicesPage } from './pages/ServicesPage';
 import { TeamsPage } from './pages/TeamsPage';
 import { TechDocsPage } from './pages/TechDocsPage';
+import { ScorecardsPage } from './pages/ScorecardsPage';
 import { HealthPage } from './pages/HealthPage';
 import { DependenciesPage } from './pages/DependenciesPage';
 import { SettingsPage } from './pages/SettingsPage';
@@ -51,6 +52,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
               <Route path="dependencies" element={<DependenciesPage />} />
               <Route path="teams" element={<TeamsPage />} />
               <Route path="docs" element={<TechDocsPage />} />
+              <Route path="scorecards" element={<ScorecardsPage />} />
               <Route path="health" element={<HealthPage />} />
               <Route path="settings" element={<SettingsPage />} />
             </Route>

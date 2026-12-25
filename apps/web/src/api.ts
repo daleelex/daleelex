@@ -27,6 +27,7 @@ import type {
   TeamMember,
   TeamMemberListResponse,
   ServiceScorecardResponse,
+  ScorecardSummaryResponse,
   AssistantQueryRequest,
   AssistantQueryResponse,
 } from '@daleelex/shared';
@@ -171,6 +172,8 @@ export const api = {
       `/services/${encodeURIComponent(serviceId)}/scorecard`,
       token,
     ),
+  scorecardSummary: (token: string) =>
+    getWithAuth<ScorecardSummaryResponse>('/scorecards/summary', token),
   techDocsIndex: (token: string) => getWithAuth<TechDocsIndexResponse>('/docs', token),
   serviceDocs: (serviceId: string, token: string) =>
     getWithAuth<ServiceDocListResponse>(`/services/${serviceId}/docs`, token),

@@ -66,6 +66,38 @@ export interface ServiceScorecardResponse {
   results: ScorecardCheckResult[];
 }
 
+export interface ScorecardSummaryCheck {
+  checkId: string;
+  label: string;
+  category: ScorecardCategory;
+  weight: number;
+  passCount: number;
+  failCount: number;
+  /** Services the check does not apply to; they count neither way in the pass rate. */
+  skipCount: number;
+}
+
+export interface ScorecardSummaryService {
+  serviceId: string;
+  serviceName: string;
+  tier: ServiceTier;
+  owner: { id: string; name: string } | null;
+  /** Null when no check applies or none has run. */
+  score: number | null;
+  failingCheckIds: string[];
+}
+
+export interface ScorecardSummaryResponse {
+  /** Mean of the scored services' scores, 0-100. Null when nothing is scored. */
+  averageScore: number | null;
+  serviceCount: number;
+  scoredServiceCount: number;
+  /** Enabled checks only, heaviest first. */
+  checks: ScorecardSummaryCheck[];
+  /** Lowest score first; unscored services last. */
+  services: ScorecardSummaryService[];
+}
+
 export type LogLevel = 'trace' | 'debug' | 'info' | 'warn' | 'error';
 
 export interface ServiceLogEntry {

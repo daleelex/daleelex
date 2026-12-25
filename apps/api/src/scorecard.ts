@@ -23,6 +23,13 @@ export function weightedScore(results: readonly { status: string; weight: number
   return Math.round((passed / total) * 100);
 }
 
+/** Mean of the services' scores. Services without a score are left out, not counted as zero. */
+export function averageScore(scores: readonly (number | null)[]) {
+  const scored = scores.filter((score): score is number => score !== null);
+  if (scored.length === 0) return null;
+  return Math.round(scored.reduce((sum, score) => sum + score, 0) / scored.length);
+}
+
 /** One service's latest result for one enabled check, joined to the check. */
 export interface LatestCheckRow {
   checkId: string;

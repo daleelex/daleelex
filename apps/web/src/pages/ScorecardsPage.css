@@ -1,0 +1,256 @@
+.sc-body {
+  display: grid;
+  gap: 20px;
+  padding: 28px 30px 40px;
+  max-width: 1320px;
+}
+
+/* Grid items default to min-width: auto, which would let the wide table push
+   the whole page sideways instead of scrolling inside its own wrapper. */
+.sc-body > * {
+  min-width: 0;
+}
+
+.sc-head {
+  margin-bottom: 4px;
+}
+
+.sc-title {
+  margin: 0 0 8px;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 38px;
+  font-weight: 400;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+}
+
+.sc-sub {
+  margin: 0;
+  max-width: 68ch;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.sc-empty,
+.sc-panel-empty {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.sc-panel-empty {
+  padding: 18px 20px;
+  font-size: 13px;
+}
+
+.sc-panel {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  overflow: hidden;
+}
+
+.sc-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.sc-panel-head h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.sc-panel-head > span {
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+.sc-body button:focus-visible,
+.sc-body select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ── Average score ──────────────────────────────────────────────────────── */
+.sc-overview {
+  padding: 20px;
+}
+
+.sc-hero {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 64px;
+  line-height: 1;
+}
+
+.sc-hero small {
+  font-size: 32px;
+}
+
+.sc-hero-label {
+  margin-top: 8px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.sc-hero-sub {
+  margin-top: 4px;
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+/* ── Checks ─────────────────────────────────────────────────────────────── */
+.sc-checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+  padding: 16px 20px 20px;
+}
+
+.sc-check {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+}
+
+.sc-check:hover {
+  border-color: var(--line-strong);
+  background: var(--panel-2);
+}
+
+.sc-check.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.sc-check-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sc-check small {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.sc-meter {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--panel-3);
+  overflow: hidden;
+}
+
+.sc-meter span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent-2);
+}
+
+/* ── Services ───────────────────────────────────────────────────────────── */
+.sc-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sc-filters select,
+.sc-clear {
+  padding: 6px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--ink);
+  font: 500 12.5px var(--font-body);
+}
+
+.sc-table-wrap {
+  overflow-x: auto;
+}
+
+.sc-table {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.sc-table th,
+.sc-table td {
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-2);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.sc-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.sc-table tbody tr:hover {
+  background: var(--panel-2);
+}
+
+.sc-table thead th {
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sc-table .sc-score {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sc-service {
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--ink);
+  font: 600 13px var(--font-body);
+  text-align: left;
+}
+
+.sc-service:hover {
+  text-decoration: underline;
+}
+
+.sc-id {
+  display: block;
+  margin-top: 3px;
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+@media (max-width: 900px) {
+  .sc-body {
+    padding: 20px 16px 32px;
+  }
+
+  .sc-title {
+    font-size: 30px;
+  }
+}
