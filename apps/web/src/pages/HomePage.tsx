@@ -6,6 +6,7 @@ import { ServiceDrawer } from '../components/ServiceDrawer';
 import { computeHealth, STATE_LABEL, type HealthState } from '../lib/health';
 import { timeAgo } from '../lib/time';
 import { api } from '../api';
+import { useWithToken } from '../lib/useWithToken';
 import './HomePage.css';
 
 // Enough to act on without scrolling; the Health page has the full list.
@@ -22,9 +23,13 @@ function plural(count: number, noun: string) {
 }
 
 export function HomePage() {
+  const withToken = useWithToken();
   const [selected, setSelected] = useState<Service | null>(null);
 
-  const { data, isLoading, isError } = useQuery({ queryKey: ['services'], queryFn: api.services });
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ['services'],
+    queryFn: () => withToken(api.services),
+  });
   const services = useMemo(() => data?.data ?? [], [data]);
   const health = useMemo(() => computeHealth(services), [services]);
 

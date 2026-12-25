@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api';
+import { useWithToken } from '../lib/useWithToken';
 import './CommandPalette.css';
 
 type ItemGroup = 'Services' | 'Teams' | 'Docs' | 'Pages';
@@ -58,6 +59,7 @@ interface CommandPaletteProps {
 }
 
 export function CommandPalette({ open, onClose }: CommandPaletteProps) {
+  const withToken = useWithToken();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
@@ -66,11 +68,19 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
 
   // The pages prime these same cache keys, so opening the palette is usually
   // free — enabled keeps us from fetching all three on a page that needs none.
-  const servicesQuery = useQuery({ queryKey: ['services'], queryFn: api.services, enabled: open });
-  const teamsQuery = useQuery({ queryKey: ['teams'], queryFn: api.teams, enabled: open });
+  const servicesQuery = useQuery({
+    queryKey: ['services'],
+    queryFn: () => withToken(api.services),
+    enabled: open,
+  });
+  const teamsQuery = useQuery({
+    queryKey: ['teams'],
+    queryFn: () => withToken(api.teams),
+    enabled: open,
+  });
   const docsQuery = useQuery({
     queryKey: ['techdocs-index'],
-    queryFn: api.techDocsIndex,
+    queryFn: () => withToken(api.techDocsIndex),
     enabled: open,
   });
 

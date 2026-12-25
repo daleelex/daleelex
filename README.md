@@ -107,7 +107,7 @@ Each app loads a plain `.env` from its own directory (`apps/api/src/env.ts` does
 | Variable | Required | Purpose |
 |----------|----------|---------|
 | `DATABASE_URL` | yes | Postgres connection string. The example matches `docker-compose.yml`. |
-| `CLERK_SECRET_KEY` | for signed-in actions | Verifies session tokens and resolves the caller's admin role. Without it, guarded endpoints return `503 clerk_auth_not_configured` rather than pretending the session is bad. |
+| `CLERK_SECRET_KEY` | yes, to load any data | Verifies session tokens and resolves the caller's admin role. Without it, every endpoint that needs a sign-in, including the catalogue reads, returns `503 clerk_auth_not_configured` rather than pretending the session is bad. |
 | `CORS_ORIGIN` | no | Allowed browser origin. Defaults to `http://localhost:5173`. Production sets the real site origin. |
 | `JENKINS_BASE_URL` | no | Jenkins instance for the health integration. |
 | `JENKINS_USERNAME` | no | Jenkins user for API calls. |
@@ -263,27 +263,28 @@ All routes are served under the `/api/v1` prefix.
 | Method | Path | Auth | Purpose |
 |--------|------|------|---------|
 | `GET` | `/health` | — | Liveness check; used by CI and the deploy health gate. |
-| `GET` | `/stats` | — | Portal-wide counts and rollups. |
-| `GET` | `/services` | — | List services with their teams, tags, and scores. |
+| `GET` | `/stats` | signed in | Portal-wide counts and rollups. |
+| `GET` | `/services` | signed in | List services with their teams, tags, and scores. |
 | `POST` | `/services` | admin | Create a portal-managed service. |
 | `PATCH` | `/services/:id` | admin | Update a portal-managed service. |
 | `DELETE` | `/services/:id` | admin | Delete a portal-managed service. |
+| `GET` | `/services/:id/scorecard` | signed in | Latest scorecard results for one service. |
 | `GET` | `/services/:id/logs` | signed in | Paged logs for one service. |
-| `GET` | `/teams` | — | List teams. |
+| `GET` | `/teams` | signed in | List teams. |
 | `POST` | `/teams` | admin | Create a team. |
 | `PATCH` | `/teams/:id` | admin | Update a team. |
 | `DELETE` | `/teams/:id` | admin | Delete a portal-managed team that owns no services. |
-| `GET` | `/docs` | — | TechDocs index across services. |
-| `GET` | `/services/:id/docs` | — | Documents for one service. |
-| `GET` | `/services/:id/docs/:docId` | — | One document. |
+| `GET` | `/docs` | signed in | TechDocs index across services. |
+| `GET` | `/services/:id/docs` | signed in | Documents for one service. |
+| `GET` | `/services/:id/docs/:docId` | signed in | One document. |
 | `POST` | `/services/:id/docs` | signed in | Upload a document to a service. |
 | `PATCH` | `/services/:id/docs/:docId` | signed in | Edit an uploaded document. |
 | `GET` | `/me` | signed in | The current Clerk user as the portal sees them. |
 | `POST` | `/assistant/query` | signed in | Ask the read-only assistant a question; see [Assistant](#assistant). |
-| `GET` | `/integrations/jenkins` | — | Current Jenkins configuration. |
-| `PUT` | `/integrations/jenkins` | — | Update Jenkins configuration. |
-| `POST` | `/integrations/jenkins/test` | — | Test a Jenkins connection. |
-| `GET` | `/integrations/jenkins/health` | — | Jenkins reachability for the Health & SLO page. |
+| `GET` | `/integrations/jenkins` | signed in | Current Jenkins configuration. |
+| `PUT` | `/integrations/jenkins` | admin | Update Jenkins configuration. |
+| `POST` | `/integrations/jenkins/test` | admin | Test a Jenkins connection. |
+| `GET` | `/integrations/jenkins/health` | signed in | Jenkins reachability for the Health & SLO page. |
 | `GET` | `/integrations/loki` | admin | Current Loki configuration and where it comes from. |
 | `PUT` | `/integrations/loki` | admin | Save the Loki URL and service label. |
 | `DELETE` | `/integrations/loki` | admin | Remove the saved Loki configuration. |

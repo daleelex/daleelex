@@ -5,6 +5,7 @@ import { useAuth } from '@clerk/react';
 import type { Service, ServiceLink, ServiceDocSummary, ScorecardStatus } from '@daleelex/shared';
 import { DocMarkdown } from './DocMarkdown';
 import { api } from '../api';
+import { useWithToken } from '../lib/useWithToken';
 import { buildDependencyTree, flatten, type TreeNode } from '../lib/dependencyTree';
 import { EditServiceModal } from './EditServiceModal';
 import { EditDocModal } from './EditDocModal';
@@ -232,9 +233,10 @@ const STATUS_LABEL: Record<ScorecardStatus, string> = {
 };
 
 function ScorecardTab({ serviceId }: { serviceId: string }) {
+  const withToken = useWithToken();
   const { data, isLoading, isError } = useQuery({
     queryKey: ['service-scorecard', serviceId],
-    queryFn: () => api.serviceScorecard(serviceId),
+    queryFn: () => withToken((token) => api.serviceScorecard(serviceId, token)),
   });
 
   if (isLoading) return <p className="dep-section-empty">Loading scorecard…</p>;
@@ -306,7 +308,8 @@ const TYPE_COLOR: Record<Service['type'], string> = {
 };
 
 function DependenciesTab({ service }: { service: Service }) {
-  const { data } = useQuery({ queryKey: ['services'], queryFn: api.services });
+  const withToken = useWithToken();
+  const { data } = useQuery({ queryKey: ['services'], queryFn: () => withToken(api.services) });
   const services = data?.data ?? [];
 
   const upstream = buildDependencyTree(service, services, 'upstream');
@@ -412,17 +415,18 @@ function DepBranch({ node }: { node: TreeNode }) {
 }
 
 function DocsTab({ serviceId, links }: { serviceId: string; links: ServiceLink[] }) {
+  const withToken = useWithToken();
   const [selectedDoc, setSelectedDoc] = useState<ServiceDocSummary | null>(null);
   const [editingDoc, setEditingDoc] = useState(false);
 
   const { data: docList, isLoading: listLoading } = useQuery({
     queryKey: ['service-docs', serviceId],
-    queryFn: () => api.serviceDocs(serviceId),
+    queryFn: () => withToken((token) => api.serviceDocs(serviceId, token)),
   });
 
   const { data: docContent, isLoading: contentLoading } = useQuery({
     queryKey: ['service-doc', serviceId, selectedDoc?.id],
-    queryFn: () => api.serviceDoc(serviceId, selectedDoc!.id),
+    queryFn: () => withToken((token) => api.serviceDoc(serviceId, selectedDoc!.id, token)),
     enabled: selectedDoc !== null,
   });
 

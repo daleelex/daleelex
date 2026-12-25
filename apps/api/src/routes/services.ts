@@ -6,7 +6,7 @@ import type {
   UpdateServiceRequest,
 } from '@daleelex/shared';
 import { prisma } from '../db.js';
-import { requireClerkAdmin } from '../clerkAuth.js';
+import { requireClerkAdmin, requireClerkUser } from '../clerkAuth.js';
 
 function toServiceShape(row: Awaited<ReturnType<typeof prisma.service.findFirstOrThrow>>): Service {
   return {
@@ -242,7 +242,7 @@ export async function servicesRoute(app: FastifyInstance) {
     },
   );
 
-  app.get('/services', async (): Promise<ServiceListResponse> => {
+  app.get('/services', { preHandler: requireClerkUser }, async (): Promise<ServiceListResponse> => {
     const rows = await prisma.service.findMany({
       where: { deletedAt: null },
       include: {

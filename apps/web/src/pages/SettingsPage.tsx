@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth, useUser } from '@clerk/react';
 import type { JenkinsTestResponse, LokiConfigResponse, LokiTestResponse } from '@daleelex/shared';
 import { api } from '../api';
+import { useWithToken } from '../lib/useWithToken';
 import { useTheme } from '../lib/theme';
 import './SettingsPage.css';
 
@@ -147,15 +148,18 @@ function AppearanceSection() {
 }
 
 function JenkinsSection() {
+  const { user, isLoaded } = useUser();
+  const isAdmin = user?.publicMetadata.role === 'admin';
+  const withToken = useWithToken();
   const queryClient = useQueryClient();
   const { data: config, isLoading } = useQuery({
     queryKey: ['integrations', 'jenkins', 'config'],
-    queryFn: api.jenkinsConfig,
+    queryFn: () => withToken(api.jenkinsConfig),
   });
   // "Connected" has to mean Jenkins answered, not merely that a config is saved.
   const { data: health, isError: healthFailed } = useQuery({
     queryKey: ['integrations', 'jenkins', 'health'],
-    queryFn: api.jenkinsHealth,
+    queryFn: () => withToken(api.jenkinsHealth),
   });
 
   const [baseUrl, setBaseUrl] = useState('');
@@ -174,11 +178,16 @@ function JenkinsSection() {
 
   const testMutation = useMutation({
     mutationFn: () =>
-      api.testJenkinsConnection({
-        baseUrl,
-        username: username || undefined,
-        token: token || undefined,
-      }),
+      withToken((sessionToken) =>
+        api.testJenkinsConnection(
+          {
+            baseUrl,
+            username: username || undefined,
+            token: token || undefined,
+          },
+          sessionToken,
+        ),
+      ),
     onSuccess: (result) => {
       setTestResult(result);
       setTestError(null);
@@ -191,11 +200,16 @@ function JenkinsSection() {
 
   const saveMutation = useMutation({
     mutationFn: () =>
-      api.saveJenkinsConfig({
-        baseUrl,
-        username: username || undefined,
-        token: token || undefined,
-      }),
+      withToken((sessionToken) =>
+        api.saveJenkinsConfig(
+          {
+            baseUrl,
+            username: username || undefined,
+            token: token || undefined,
+          },
+          sessionToken,
+        ),
+      ),
     onSuccess: () => {
       setToken('');
       queryClient.invalidateQueries({ queryKey: ['integrations', 'jenkins'] });
@@ -206,7 +220,7 @@ function JenkinsSection() {
     baseUrl !== (config?.baseUrl ?? '') || username !== (config?.username ?? '') || token !== '';
   const missingRequiredCredentials = !username.trim() || (!config?.tokenSet && !token.trim());
 
-  if (isLoading) {
+  if (isLoading || !isLoaded) {
     return <div className="settings-loading">Loading configuration...</div>;
   }
 
@@ -241,110 +255,114 @@ function JenkinsSection() {
         </div>
       </div>
 
-      <div className="settings-form">
-        <div className="form-row">
-          <label htmlFor="jenkins-url">Jenkins URL</label>
-          <input
-            id="jenkins-url"
-            type="url"
-            placeholder="http://jenkins.internal:8080"
-            value={baseUrl}
-            onChange={(e) => {
-              setBaseUrl(e.target.value);
-              setTestResult(null);
-            }}
-          />
-          <p className="form-hint">
-            The root URL of your Jenkins instance, without a trailing slash.
-          </p>
-        </div>
-
-        <div className="form-row">
-          <label htmlFor="jenkins-username">Username</label>
-          <input
-            id="jenkins-username"
-            type="text"
-            placeholder="your-jenkins-username"
-            value={username}
-            onChange={(e) => {
-              setUsername(e.target.value);
-              setTestResult(null);
-            }}
-          />
-        </div>
-
-        <div className="form-row">
-          <label htmlFor="jenkins-token">
-            API Token
-            {config?.tokenSet && token === '' && (
-              <span className="token-set-indicator">
-                Token saved — enter a new one to replace it
-              </span>
-            )}
-          </label>
-          <input
-            id="jenkins-token"
-            type="password"
-            placeholder={config?.tokenSet ? '••••••••' : 'Paste your Jenkins API token'}
-            value={token}
-            onChange={(e) => {
-              setToken(e.target.value);
-              setTestResult(null);
-            }}
-            autoComplete="new-password"
-          />
-          <p className="form-hint">
-            Generate one in Jenkins under <em>User → Configure → API Token</em>. Stored encrypted.
-          </p>
-        </div>
-
-        {testResult && (
-          <div className={`test-result ${testResult.ok ? 'ok' : 'fail'}`}>
-            <strong>{testResult.ok ? 'Connection successful' : 'Connection failed'}</strong>
-            <span>{testResult.message}</span>
-            {testResult.version && (
-              <span className="test-version">Jenkins {testResult.version}</span>
-            )}
+      {!isAdmin ? (
+        <div className="settings-loading">Only administrators can configure Jenkins.</div>
+      ) : (
+        <div className="settings-form">
+          <div className="form-row">
+            <label htmlFor="jenkins-url">Jenkins URL</label>
+            <input
+              id="jenkins-url"
+              type="url"
+              placeholder="http://jenkins.internal:8080"
+              value={baseUrl}
+              onChange={(e) => {
+                setBaseUrl(e.target.value);
+                setTestResult(null);
+              }}
+            />
+            <p className="form-hint">
+              The root URL of your Jenkins instance, without a trailing slash.
+            </p>
           </div>
-        )}
-        {testError && (
-          <div className="test-result fail">
-            <strong>Error</strong>
-            <span>{testError}</span>
-          </div>
-        )}
-        {saveMutation.isSuccess && (
-          <div className="test-result ok">
-            <strong>Saved</strong>
-            <span>Jenkins connection updated.</span>
-          </div>
-        )}
-        {saveMutation.isError && (
-          <div className="test-result fail">
-            <strong>Save failed</strong>
-            <span>{(saveMutation.error as Error).message}</span>
-          </div>
-        )}
 
-        <div className="form-actions">
-          <button
-            className="btn-secondary"
-            onClick={() => testMutation.mutate()}
-            disabled={!baseUrl.trim() || testMutation.isPending}
-          >
-            {testMutation.isPending ? 'Testing...' : 'Test connection'}
-          </button>
-          <button
-            className="btn-primary"
-            onClick={() => saveMutation.mutate()}
-            disabled={
-              !baseUrl.trim() || missingRequiredCredentials || !dirty || saveMutation.isPending
-            }
-          >
-            {saveMutation.isPending ? 'Saving...' : 'Save'}
-          </button>
+          <div className="form-row">
+            <label htmlFor="jenkins-username">Username</label>
+            <input
+              id="jenkins-username"
+              type="text"
+              placeholder="your-jenkins-username"
+              value={username}
+              onChange={(e) => {
+                setUsername(e.target.value);
+                setTestResult(null);
+              }}
+            />
+          </div>
+
+          <div className="form-row">
+            <label htmlFor="jenkins-token">
+              API Token
+              {config?.tokenSet && token === '' && (
+                <span className="token-set-indicator">
+                  Token saved — enter a new one to replace it
+                </span>
+              )}
+            </label>
+            <input
+              id="jenkins-token"
+              type="password"
+              placeholder={config?.tokenSet ? '••••••••' : 'Paste your Jenkins API token'}
+              value={token}
+              onChange={(e) => {
+                setToken(e.target.value);
+                setTestResult(null);
+              }}
+              autoComplete="new-password"
+            />
+            <p className="form-hint">
+              Generate one in Jenkins under <em>User → Configure → API Token</em>. Stored encrypted.
+            </p>
+          </div>
+
+          {testResult && (
+            <div className={`test-result ${testResult.ok ? 'ok' : 'fail'}`}>
+              <strong>{testResult.ok ? 'Connection successful' : 'Connection failed'}</strong>
+              <span>{testResult.message}</span>
+              {testResult.version && (
+                <span className="test-version">Jenkins {testResult.version}</span>
+              )}
+            </div>
+          )}
+          {testError && (
+            <div className="test-result fail">
+              <strong>Error</strong>
+              <span>{testError}</span>
+            </div>
+          )}
+          {saveMutation.isSuccess && (
+            <div className="test-result ok">
+              <strong>Saved</strong>
+              <span>Jenkins connection updated.</span>
+            </div>
+          )}
+          {saveMutation.isError && (
+            <div className="test-result fail">
+              <strong>Save failed</strong>
+              <span>{(saveMutation.error as Error).message}</span>
+            </div>
+          )}
+
+          <div className="form-actions">
+            <button
+              className="btn-secondary"
+              onClick={() => testMutation.mutate()}
+              disabled={!baseUrl.trim() || testMutation.isPending}
+            >
+              {testMutation.isPending ? 'Testing...' : 'Test connection'}
+            </button>
+            <button
+              className="btn-primary"
+              onClick={() => saveMutation.mutate()}
+              disabled={
+                !baseUrl.trim() || missingRequiredCredentials || !dirty || saveMutation.isPending
+              }
+            >
+              {saveMutation.isPending ? 'Saving...' : 'Save'}
+            </button>
+          </div>
         </div>
-      </div>
+      )}
     </section>
   );
 }
@@ -415,13 +433,7 @@ function LokiHead({ badge }: { badge?: ReactNode }) {
 
 function LokiForm() {
   const queryClient = useQueryClient();
-  const { getToken } = useAuth();
-
-  const withToken = async <T,>(call: (token: string) => Promise<T>) => {
-    const token = await getToken();
-    if (!token) throw new Error('Not authenticated');
-    return call(token);
-  };
+  const withToken = useWithToken();
 
   const {
     data: config,

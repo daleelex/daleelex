@@ -41,7 +41,7 @@ function toServiceDoc(doc: {
 }
 
 export async function docsRoute(app: FastifyInstance) {
-  app.get('/docs', async (): Promise<TechDocsIndexResponse> => {
+  app.get('/docs', { preHandler: requireClerkUser }, async (): Promise<TechDocsIndexResponse> => {
     const services = await prisma.service.findMany({
       where: { deletedAt: null, docs: { some: {} } },
       select: {
@@ -67,6 +67,7 @@ export async function docsRoute(app: FastifyInstance) {
 
   app.get<{ Params: { id: string } }>(
     '/services/:id/docs',
+    { preHandler: requireClerkUser },
     async (req, reply): Promise<ServiceDocListResponse> => {
       const docs = await prisma.serviceDoc.findMany({
         where: { serviceId: req.params.id, service: { deletedAt: null } },
@@ -90,6 +91,7 @@ export async function docsRoute(app: FastifyInstance) {
 
   app.get<{ Params: { id: string; docId: string } }>(
     '/services/:id/docs/:docId',
+    { preHandler: requireClerkUser },
     async (req, reply): Promise<ServiceDoc> => {
       const doc = await prisma.serviceDoc.findFirst({
         where: {

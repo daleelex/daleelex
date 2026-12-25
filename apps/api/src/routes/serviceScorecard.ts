@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { ServiceScorecardResponse } from '@daleelex/shared';
 import { sendApiError } from '../apiError.js';
+import { requireClerkUser } from '../clerkAuth.js';
 import { prisma } from '../db.js';
 import { buildServiceScorecard, type LatestCheckRow } from '../scorecard.js';
 
@@ -8,6 +9,7 @@ export async function serviceScorecardRoute(app: FastifyInstance) {
   app.get<{ Params: { id: string } }>(
     '/services/:id/scorecard',
     {
+      preHandler: requireClerkUser,
       schema: {
         params: {
           type: 'object',
