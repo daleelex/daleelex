@@ -11,6 +11,8 @@ export function citationHref(citation: AssistantCitation): string {
       return `/services?${new URLSearchParams({ service: citation.serviceId })}`;
     case 'team':
       return `/teams?${new URLSearchParams({ team: citation.teamId })}`;
+    case 'list':
+      return `/${citation.list}`;
     case 'doc':
       return `/docs?${new URLSearchParams({
         service: citation.serviceId,
@@ -25,6 +27,8 @@ export function citationLabel(citation: AssistantCitation): string {
       return citation.serviceName;
     case 'team':
       return citation.teamName;
+    case 'list':
+      return `All ${citation.list}`;
     case 'doc':
       return `${citation.serviceName} · ${citation.title}`;
   }
@@ -33,6 +37,7 @@ export function citationLabel(citation: AssistantCitation): string {
 export const CITATION_KIND_LABEL: Record<AssistantCitation['kind'], string> = {
   service: 'Service',
   team: 'Team',
+  list: 'Catalog',
   doc: 'TechDocs',
 };
 
