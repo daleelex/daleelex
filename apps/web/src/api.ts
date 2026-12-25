@@ -175,15 +175,19 @@ function serviceLogsPath(serviceId: string, query: ServiceLogsQuery) {
 
 export const api = {
   health: () => get<HealthResponse>('/health'),
-  stats: () => get<StatsResponse>('/stats'),
-  services: () => get<ServiceListResponse>('/services'),
-  teams: () => get<TeamListResponse>('/teams'),
-  serviceScorecard: (serviceId: string) =>
-    get<ServiceScorecardResponse>(`/services/${encodeURIComponent(serviceId)}/scorecard`),
-  techDocsIndex: () => get<TechDocsIndexResponse>('/docs'),
-  serviceDocs: (serviceId: string) => get<ServiceDocListResponse>(`/services/${serviceId}/docs`),
-  serviceDoc: (serviceId: string, docId: number) =>
-    get<ServiceDoc>(`/services/${serviceId}/docs/${docId}`),
+  stats: (token: string) => getWithAuth<StatsResponse>('/stats', token),
+  services: (token: string) => getWithAuth<ServiceListResponse>('/services', token),
+  teams: (token: string) => getWithAuth<TeamListResponse>('/teams', token),
+  serviceScorecard: (serviceId: string, token: string) =>
+    getWithAuth<ServiceScorecardResponse>(
+      `/services/${encodeURIComponent(serviceId)}/scorecard`,
+      token,
+    ),
+  techDocsIndex: (token: string) => getWithAuth<TechDocsIndexResponse>('/docs', token),
+  serviceDocs: (serviceId: string, token: string) =>
+    getWithAuth<ServiceDocListResponse>(`/services/${serviceId}/docs`, token),
+  serviceDoc: (serviceId: string, docId: number, token: string) =>
+    getWithAuth<ServiceDoc>(`/services/${serviceId}/docs/${docId}`, token),
   serviceLogs: (serviceId: string, query: ServiceLogsQuery, token: string) =>
     getWithAuth<ServiceLogListResponse>(serviceLogsPath(serviceId, query), token),
   uploadServiceDoc: (serviceId: string, body: UploadServiceDocRequest, token: string) =>
@@ -194,8 +198,10 @@ export const api = {
     body: UpdateServiceDocRequest,
     token: string,
   ) => patch<ServiceDoc>(`/services/${serviceId}/docs/${docId}`, body, token),
-  jenkinsHealth: () => get<JenkinsHealthResponse>('/integrations/jenkins/health'),
-  jenkinsConfig: () => get<JenkinsConfigResponse>('/integrations/jenkins'),
+  jenkinsHealth: (token: string) =>
+    getWithAuth<JenkinsHealthResponse>('/integrations/jenkins/health', token),
+  jenkinsConfig: (token: string) =>
+    getWithAuth<JenkinsConfigResponse>('/integrations/jenkins', token),
   saveJenkinsConfig: (body: JenkinsConfigRequest) =>
     put<JenkinsConfigResponse>('/integrations/jenkins', body),
   testJenkinsConnection: (body: JenkinsConfigRequest) =>

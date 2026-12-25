@@ -7,16 +7,18 @@ import { CreateTeamModal } from '../components/CreateTeamModal';
 import { TeamDrawer } from '../components/TeamDrawer';
 import { TopBarActions } from '../lib/topbar';
 import { api } from '../api';
+import { useWithToken } from '../lib/useWithToken';
 import './TeamsPage.css';
 
 export function TeamsPage() {
+  const withToken = useWithToken();
   const [params, setParams] = useSearchParams();
   const [creating, setCreating] = useState(false);
   const { user } = useUser();
   const isAdmin = user?.publicMetadata.role === 'admin';
   const { data, isLoading, isError } = useQuery({
     queryKey: ['teams'],
-    queryFn: api.teams,
+    queryFn: () => withToken(api.teams),
   });
 
   const teams = data?.data ?? [];

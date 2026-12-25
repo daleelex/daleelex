@@ -2,15 +2,17 @@ import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api';
+import { useWithToken } from '../lib/useWithToken';
 import { CHECKS, computeHealth, STATE_LABEL, type ServiceHealth } from '../lib/health';
 import './HealthPage.css';
 
 const LIFECYCLE_LABEL = { production: 'Production', beta: 'Beta', deprecated: 'Deprecated' };
 
 export function HealthPage() {
+  const withToken = useWithToken();
   const { data, isLoading, isError } = useQuery({
     queryKey: ['services'],
-    queryFn: api.services,
+    queryFn: () => withToken(api.services),
   });
   const [params, setParams] = useSearchParams();
 

@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth, useUser } from '@clerk/react';
 import type { JenkinsTestResponse, LokiConfigResponse, LokiTestResponse } from '@daleelex/shared';
 import { api } from '../api';
+import { useWithToken } from '../lib/useWithToken';
 import { useTheme } from '../lib/theme';
 import './SettingsPage.css';
 
@@ -147,15 +148,16 @@ function AppearanceSection() {
 }
 
 function JenkinsSection() {
+  const withToken = useWithToken();
   const queryClient = useQueryClient();
   const { data: config, isLoading } = useQuery({
     queryKey: ['integrations', 'jenkins', 'config'],
-    queryFn: api.jenkinsConfig,
+    queryFn: () => withToken(api.jenkinsConfig),
   });
   // "Connected" has to mean Jenkins answered, not merely that a config is saved.
   const { data: health, isError: healthFailed } = useQuery({
     queryKey: ['integrations', 'jenkins', 'health'],
-    queryFn: api.jenkinsHealth,
+    queryFn: () => withToken(api.jenkinsHealth),
   });
 
   const [baseUrl, setBaseUrl] = useState('');
@@ -415,13 +417,7 @@ function LokiHead({ badge }: { badge?: ReactNode }) {
 
 function LokiForm() {
   const queryClient = useQueryClient();
-  const { getToken } = useAuth();
-
-  const withToken = async <T,>(call: (token: string) => Promise<T>) => {
-    const token = await getToken();
-    if (!token) throw new Error('Not authenticated');
-    return call(token);
-  };
+  const withToken = useWithToken();
 
   const {
     data: config,

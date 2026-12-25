@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import type { Service } from '@daleelex/shared';
 import { api } from '../api';
+import { useWithToken } from '../lib/useWithToken';
 import {
   layoutDependencyGraph,
   neighbourInDirection,
@@ -18,9 +19,10 @@ import './DependenciesPage.css';
 const ARROWS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
 
 export function DependenciesPage() {
+  const withToken = useWithToken();
   const { data, isLoading, isError } = useQuery({
     queryKey: ['services'],
-    queryFn: api.services,
+    queryFn: () => withToken(api.services),
   });
   const [params, setParams] = useSearchParams();
   const services = useMemo(() => data?.data ?? [], [data]);

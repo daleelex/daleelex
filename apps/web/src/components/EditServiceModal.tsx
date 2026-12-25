@@ -9,6 +9,7 @@ import type {
   UpdateServiceRequest,
 } from '@daleelex/shared';
 import { api } from '../api';
+import { useWithToken } from '../lib/useWithToken';
 import './RegisterServiceModal.css';
 
 export function EditServiceModal({
@@ -20,6 +21,7 @@ export function EditServiceModal({
   onClose: () => void;
   onUpdated: (service: Service) => void;
 }) {
+  const withToken = useWithToken();
   const { getToken } = useAuth();
   const queryClient = useQueryClient();
   const [form, setForm] = useState<UpdateServiceRequest>({
@@ -35,7 +37,10 @@ export function EditServiceModal({
     sloWindow: service.sloWindow,
     tags: service.tags,
   });
-  const { data: teamsData } = useQuery({ queryKey: ['teams'], queryFn: api.teams });
+  const { data: teamsData } = useQuery({
+    queryKey: ['teams'],
+    queryFn: () => withToken(api.teams),
+  });
   const mutation = useMutation({
     mutationFn: async () => api.updateService(service.id, form, (await getToken()) ?? undefined),
     onSuccess: async (updated) => {

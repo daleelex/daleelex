@@ -8,6 +8,7 @@ import type {
   ServiceType,
 } from '@daleelex/shared';
 import { api } from '../api';
+import { useWithToken } from '../lib/useWithToken';
 import './RegisterServiceModal.css';
 
 interface Props {
@@ -27,6 +28,7 @@ const EMPTY: CreateServiceRequest = {
 };
 
 export function RegisterServiceModal({ onClose }: Props) {
+  const withToken = useWithToken();
   const qc = useQueryClient();
   const { getToken } = useAuth();
   const firstRef = useRef<HTMLInputElement>(null);
@@ -35,7 +37,7 @@ export function RegisterServiceModal({ onClose }: Props) {
 
   const { data: teamsData } = useQuery({
     queryKey: ['teams'],
-    queryFn: api.teams,
+    queryFn: () => withToken(api.teams),
   });
   const teams = teamsData?.data ?? [];
 

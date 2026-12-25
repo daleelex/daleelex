@@ -9,6 +9,7 @@ import { RegisterServiceModal } from '../components/RegisterServiceModal';
 import { TopBarActions } from '../lib/topbar';
 import { toServiceHealth, stateWeight, STATE_LABEL, type ServiceHealth } from '../lib/health';
 import { api } from '../api';
+import { useWithToken } from '../lib/useWithToken';
 import './ServicesPage.css';
 
 const TIERS = ['All', 'Tier 1', 'Tier 2', 'Tier 3'] as const;
@@ -35,13 +36,14 @@ type CatalogNotice = {
 };
 
 export function ServicesPage() {
+  const withToken = useWithToken();
   const [params, setParams] = useSearchParams();
   const [registering, setRegistering] = useState(false);
   const [notice, setNotice] = useState<CatalogNotice | null>(null);
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['services'],
-    queryFn: api.services,
+    queryFn: () => withToken(api.services),
   });
 
   const services = useMemo(() => data?.data ?? [], [data]);

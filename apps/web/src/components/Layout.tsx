@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '@clerk/react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api';
+import { useWithToken } from '../lib/useWithToken';
 import { TopBarSlotProvider } from '../lib/topbar';
 import { TopBar } from './TopBar';
 import { CommandPalette } from './CommandPalette';
@@ -25,6 +26,7 @@ const NAV_ITEMS = [
 ] as const;
 
 export function Layout() {
+  const withToken = useWithToken();
   // Desktop: the sidebar is either full width or an icon rail — it never
   // disappears, so navigation is always one click away.
   const [expanded, setExpanded] = useState<boolean>(() => {
@@ -69,7 +71,7 @@ export function Layout() {
 
   const statsQuery = useQuery({
     queryKey: ['stats'],
-    queryFn: api.stats,
+    queryFn: () => withToken(api.stats),
   });
 
   const navCounts: Record<'services' | 'teams' | 'docs', number | null> = {

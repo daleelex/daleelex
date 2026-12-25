@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../api';
+import { useWithToken } from '../lib/useWithToken';
 import type {
   ServiceDocSummary,
   TechDocsIndexEntry,
@@ -25,6 +26,7 @@ interface OutlineItem {
 }
 
 export function TechDocsPage() {
+  const withToken = useWithToken();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedServiceId = searchParams.get('service');
@@ -44,12 +46,12 @@ export function TechDocsPage() {
     isError: indexError,
   } = useQuery({
     queryKey: ['techdocs-index'],
-    queryFn: () => api.techDocsIndex(),
+    queryFn: () => withToken(api.techDocsIndex),
   });
 
   const { data: servicesResponse } = useQuery({
     queryKey: ['services'],
-    queryFn: api.services,
+    queryFn: () => withToken(api.services),
   });
 
   const {
@@ -58,7 +60,7 @@ export function TechDocsPage() {
     isError: contentError,
   } = useQuery({
     queryKey: ['service-doc', selectedServiceId, selectedDocId],
-    queryFn: () => api.serviceDoc(selectedServiceId!, selectedDocId!),
+    queryFn: () => withToken((token) => api.serviceDoc(selectedServiceId!, selectedDocId!, token)),
     enabled: selectedServiceId !== null && selectedDocId !== null,
   });
 
