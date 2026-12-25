@@ -195,6 +195,9 @@ jobs:
     needs: [lint, typecheck, test, e2e]
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
+    # A normal run takes about 5 minutes. A process that crashes under QEMU can leave
+    # the build hanging, and GitHub's default limit is 6 hours.
+    timeout-minutes: 20
     permissions:
       # Default for GITHUB_TOKEN is read-only; pushing packages needs this explicitly.
       # No PAT or registry secret required, unlike Docker Hub.

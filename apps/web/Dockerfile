@@ -13,7 +13,10 @@
 #   --target dev      node + vite dev server, for the compose dev override
 #   (default)         nginx serving the built static bundle, for GHCR/production
 
-FROM node:20-alpine AS deps
+# Pinned to the builder's own architecture: the bundle is static files, identical for
+# every target, so only the nginx stage below needs to be per-platform. Running pnpm
+# and Vite for arm64 under QEMU is slow, and Node has crashed there and hung CI.
+FROM --platform=$BUILDPLATFORM node:20-alpine AS deps
 
 RUN corepack enable
 WORKDIR /repo
