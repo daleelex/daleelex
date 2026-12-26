@@ -10,10 +10,10 @@
   ],
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "build": "tsc",
+    "build": "tsc && tsc -p tsconfig.demo.json",
     "start": "node dist/index.js",
     "lint": "eslint src",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.demo.json --noEmit",
     "test": "vitest run",
     "prisma": "prisma",
     "seed:demo": "tsx prisma/seedDemo.ts"

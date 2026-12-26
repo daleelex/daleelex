@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { services, teams } from '../prisma/seed.js';
+import { services, teams } from '../prisma/baseCatalog.js';
 
 const SAMPLE_TEAM_IDS = [
   'platform-identity',

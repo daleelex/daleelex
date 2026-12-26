@@ -1,7 +1,5 @@
-import { PrismaClient } from '@prisma/client';
-import { pathToFileURL } from 'node:url';
-
-const prisma = new PrismaClient();
+// The 12-service sample catalogue. Data only: seed.ts writes it with upserts, and
+// seedDemo.ts adds whichever rows are missing.
 
 // These are DaleelEx-owned sample records, not entities ingested from catalog-info.yaml.
 // Keep them portal-managed so fresh development databases exercise the in-app edit flows.
@@ -54,7 +52,7 @@ export const services = [
     lifecycle: 'production',
     ownerTeamId: 'platform-identity',
     language: 'Go',
-    repository: 'platform/auth-gateway',
+    repository: 'daleelex-demo/auth-gateway',
     sloTarget: '99.95%',
     sloWindow: '30d',
     tags: ['critical', 'security', 'public'],
@@ -74,7 +72,7 @@ export const services = [
     lifecycle: 'production',
     ownerTeamId: 'platform-infra',
     language: 'Go',
-    repository: 'platform/api-gateway',
+    repository: 'daleelex-demo/api-gateway',
     sloTarget: '99.99%',
     sloWindow: '30d',
     tags: ['critical', 'public'],
@@ -90,7 +88,7 @@ export const services = [
     lifecycle: 'production',
     ownerTeamId: 'product-core',
     language: 'TypeScript',
-    repository: 'product/user-service',
+    repository: 'daleelex-demo/user-service',
     sloTarget: '99.9%',
     sloWindow: '30d',
     tags: ['critical'],
@@ -107,7 +105,7 @@ export const services = [
     lifecycle: 'production',
     ownerTeamId: 'product-core',
     language: 'TypeScript',
-    repository: 'product/notification-service',
+    repository: 'daleelex-demo/notification-service',
     sloTarget: '99.5%',
     sloWindow: '30d',
     tags: ['transactional'],
@@ -123,7 +121,7 @@ export const services = [
     lifecycle: 'production',
     ownerTeamId: 'product-ml',
     language: 'Python',
-    repository: 'product/search-service',
+    repository: 'daleelex-demo/search-service',
     sloTarget: '99.5%',
     sloWindow: '30d',
     tags: ['search', 'ml'],
@@ -139,7 +137,7 @@ export const services = [
     lifecycle: 'production',
     ownerTeamId: 'platform-infra',
     language: null,
-    repository: 'platform/db-config',
+    repository: 'daleelex-demo/db-config',
     sloTarget: '99.99%',
     sloWindow: '30d',
     tags: ['critical', 'data'],
@@ -155,7 +153,7 @@ export const services = [
     lifecycle: 'production',
     ownerTeamId: 'product-core',
     language: 'TypeScript',
-    repository: 'product/billing-service',
+    repository: 'daleelex-demo/billing-service',
     sloTarget: '99.95%',
     sloWindow: '30d',
     tags: ['critical', 'payments', 'pci'],
@@ -171,7 +169,7 @@ export const services = [
     lifecycle: 'production',
     ownerTeamId: 'product-growth',
     language: 'Python',
-    repository: 'product/analytics-pipeline',
+    repository: 'daleelex-demo/analytics-pipeline',
     sloTarget: '99%',
     sloWindow: '30d',
     tags: ['analytics', 'data'],
@@ -187,7 +185,7 @@ export const services = [
     lifecycle: 'production',
     ownerTeamId: 'product-core',
     language: 'TypeScript',
-    repository: 'product/web',
+    repository: 'daleelex-demo/web',
     sloTarget: '99.9%',
     sloWindow: '30d',
     tags: ['public', 'frontend'],
@@ -203,7 +201,7 @@ export const services = [
     lifecycle: 'beta',
     ownerTeamId: 'product-ml',
     language: 'Python',
-    repository: 'product/recs-engine',
+    repository: 'daleelex-demo/recs-engine',
     sloTarget: '99%',
     sloWindow: '30d',
     tags: ['ml', 'beta'],
@@ -219,7 +217,7 @@ export const services = [
     lifecycle: 'production',
     ownerTeamId: 'platform-infra',
     language: 'TypeScript',
-    repository: 'platform/admin-portal',
+    repository: 'daleelex-demo/admin-portal',
     sloTarget: '99%',
     sloWindow: '30d',
     tags: ['internal'],
@@ -235,7 +233,7 @@ export const services = [
     lifecycle: 'production',
     ownerTeamId: 'platform-infra',
     language: 'Go',
-    repository: 'platform/feature-flags',
+    repository: 'daleelex-demo/feature-flags',
     sloTarget: '99.9%',
     sloWindow: '30d',
     tags: ['infrastructure', 'release'],
@@ -244,12 +242,13 @@ export const services = [
   },
 ];
 
-const serviceDocs: { serviceId: string; path: string; title: string; contentMd: string }[] = [
-  {
-    serviceId: 'svc-auth-001',
-    path: 'docs/index.md',
-    title: 'Overview',
-    contentMd: `# Authentication Gateway
+export const serviceDocs: { serviceId: string; path: string; title: string; contentMd: string }[] =
+  [
+    {
+      serviceId: 'svc-auth-001',
+      path: 'docs/index.md',
+      title: 'Overview',
+      contentMd: `# Authentication Gateway
 
 The Authentication Gateway is the single entry point for all identity and access management across the platform. It handles OAuth2 authorization code flows, OIDC token issuance, and federated identity via third-party providers (Google, GitHub).
 
@@ -275,12 +274,12 @@ Returns \`{ active: true, sub: "usr-xxx", scope: "..." }\` on success or \`{ act
 
 99.95% availability over a 30-day window. Latency p99 < 50ms for introspection calls.
 `,
-  },
-  {
-    serviceId: 'svc-auth-001',
-    path: 'docs/runbook.md',
-    title: 'Runbook',
-    contentMd: `# Auth Gateway Runbook
+    },
+    {
+      serviceId: 'svc-auth-001',
+      path: 'docs/runbook.md',
+      title: 'Runbook',
+      contentMd: `# Auth Gateway Runbook
 
 ## High error rate on /v1/token
 
@@ -304,12 +303,12 @@ Introspection p99 > 100ms sustained for > 2 minutes pages on-call.
 
 **Mitigation:** scale the gateway horizontally — each replica has its own warm cache, spreading load.
 `,
-  },
-  {
-    serviceId: 'svc-users-003',
-    path: 'docs/index.md',
-    title: 'Overview',
-    contentMd: `# User Service
+    },
+    {
+      serviceId: 'svc-users-003',
+      path: 'docs/index.md',
+      title: 'Overview',
+      contentMd: `# User Service
 
 Manages user profiles, preferences, and account metadata. The source of record for identity data downstream of the Auth Gateway.
 
@@ -339,12 +338,12 @@ Users are stored in the primary Postgres cluster (\`svc-pg-main-006\`). Preferen
 
 99.9% availability, p99 < 120ms.
 `,
-  },
-  {
-    serviceId: 'svc-users-003',
-    path: 'docs/gdpr.md',
-    title: 'GDPR & Data Deletion',
-    contentMd: `# GDPR & Data Deletion
+    },
+    {
+      serviceId: 'svc-users-003',
+      path: 'docs/gdpr.md',
+      title: 'GDPR & Data Deletion',
+      contentMd: `# GDPR & Data Deletion
 
 The User Service is the coordinator for right-to-erasure requests.
 
@@ -369,12 +368,12 @@ The User Service is the coordinator for right-to-erasure requests.
 
 Use the admin fixture account (\`test-deletion-user@internal\`) in staging. Never run deletion flows against production data for testing.
 `,
-  },
-];
+    },
+  ];
 
 // The same edges the sample catalog-info.yaml files declare, so a fresh clone
 // has a dependency graph to look at instead of an empty tab.
-const dependencies: Record<string, string[]> = {
+export const dependencies: Record<string, string[]> = {
   'svc-auth-001': ['svc-pg-main-006'],
   'svc-gw-002': ['svc-auth-001'],
   'svc-users-003': ['svc-pg-main-006', 'svc-auth-001'],
@@ -385,51 +384,3 @@ const dependencies: Record<string, string[]> = {
   'svc-recs-010': ['svc-search-005'],
   'svc-admin-011': ['svc-gw-002', 'svc-users-003'],
 };
-
-async function main() {
-  console.log('Seeding teams...');
-  for (const team of teams) {
-    await prisma.team.upsert({
-      where: { id: team.id },
-      update: team,
-      create: team,
-    });
-  }
-
-  console.log('Seeding services...');
-  for (const { links, ...service } of services) {
-    await prisma.service.upsert({
-      where: { id: service.id },
-      update: { ...service, links: { deleteMany: {}, create: links } },
-      create: { ...service, links: { create: links } },
-    });
-  }
-
-  console.log('Seeding dependencies...');
-  for (const [serviceId, dependsOn] of Object.entries(dependencies)) {
-    await prisma.serviceDependency.deleteMany({ where: { serviceId } });
-    await prisma.serviceDependency.createMany({
-      data: dependsOn.map((dependsOnId) => ({ serviceId, dependsOnId })),
-    });
-  }
-
-  console.log('Seeding service docs...');
-  for (const doc of serviceDocs) {
-    await prisma.serviceDoc.upsert({
-      where: { serviceId_path: { serviceId: doc.serviceId, path: doc.path } },
-      update: { title: doc.title, contentMd: doc.contentMd },
-      create: doc,
-    });
-  }
-
-  console.log('Done.');
-}
-
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main()
-    .catch((e) => {
-      console.error(e);
-      process.exitCode = 1;
-    })
-    .finally(() => prisma.$disconnect());
-}

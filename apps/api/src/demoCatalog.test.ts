@@ -7,7 +7,7 @@ import {
   demoUsers,
   isLocalDatabase,
 } from '../prisma/demoCatalog.js';
-import { services as baseServices, teams as baseTeams } from '../prisma/seed.js';
+import { services as baseServices, teams as baseTeams } from '../prisma/baseCatalog.js';
 
 const teamIds = [...baseTeams, ...demoTeams].map(({ id }) => id);
 const serviceIds = [...baseServices, ...demoServices].map(({ id }) => id);
