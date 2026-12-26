@@ -5,6 +5,7 @@ import type { Service } from '@daleelex/shared';
 import { api } from '../api';
 import { useWithToken } from '../lib/useWithToken';
 import {
+  initialScroll,
   layoutDependencyGraph,
   neighbourInDirection,
   NODE_HEIGHT,
@@ -164,16 +165,15 @@ function Graph({
   const scroller = useRef<HTMLDivElement>(null);
 
   // A new focus is a new drawing, so the old scroll position means nothing.
-  // Centre the focused service, so what it depends on and what depends on it
-  // both start in view; with no focus, start from the top left.
   useEffect(() => {
     const element = scroller.current;
     if (!element) return;
-    const node = layout.nodes.find((entry) => entry.service.id === focusId);
-    element.scrollTo({
-      left: node ? Math.max(0, node.x + NODE_WIDTH / 2 - element.clientWidth / 2) : 0,
-      top: node ? Math.max(0, node.y + NODE_HEIGHT / 2 - element.clientHeight / 2) : 0,
-    });
+    element.scrollTo(
+      initialScroll(layout, focusId, {
+        width: element.clientWidth,
+        height: element.clientHeight,
+      }),
+    );
   }, [layout, focusId]);
 
   const byId = useMemo(
