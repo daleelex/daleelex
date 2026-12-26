@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Service } from '@daleelex/shared';
-import { layoutDependencyGraph, neighbourInDirection, type GraphLayout } from './dependencyGraph';
+import {
+  initialScroll,
+  layoutDependencyGraph,
+  neighbourInDirection,
+  NODE_HEIGHT,
+  NODE_WIDTH,
+  type GraphLayout,
+} from './dependencyGraph';
 
 function service(id: string, dependencies: string[] = []): Service {
   return {
@@ -141,6 +148,40 @@ describe('layoutDependencyGraph', () => {
 
     expect(first.nodes).toHaveLength(300);
     expect(layoutDependencyGraph([...all].reverse(), null).nodes).toEqual(first.nodes);
+  });
+});
+
+describe('initialScroll', () => {
+  const viewport = { width: 700, height: 420 };
+  // One shared dependency with many dependents: a short column beside a tall one.
+  const services = [
+    service('db'),
+    ...Array.from({ length: 60 }, (_, index) => service(`app-${index}`, ['db'])),
+  ];
+
+  it('opens the whole catalogue on the first column, not on empty space', () => {
+    const layout = layoutDependencyGraph(services, null);
+    const { left, top } = initialScroll(layout, null, viewport);
+    const db = layout.nodes.find((node) => node.service.id === 'db')!;
+
+    expect(left).toBe(0);
+    expect(db.y).toBeGreaterThan(viewport.height);
+    expect(db.y).toBeGreaterThanOrEqual(top);
+    expect(db.y + NODE_HEIGHT).toBeLessThanOrEqual(top + viewport.height);
+  });
+
+  it('centres a focused service', () => {
+    const layout = layoutDependencyGraph(services, 'db');
+    const db = layout.nodes.find((node) => node.service.id === 'db')!;
+    const { left, top } = initialScroll(layout, 'db', { width: 10, height: 420 });
+
+    expect(left + 5).toBe(db.x + NODE_WIDTH / 2);
+    expect(top + 210).toBe(db.y + NODE_HEIGHT / 2);
+  });
+
+  it('does not scroll a drawing that already fits', () => {
+    const layout = layoutDependencyGraph([service('web', ['db']), service('db')], null);
+    expect(initialScroll(layout, null, viewport)).toEqual({ left: 0, top: 0 });
   });
 });
 

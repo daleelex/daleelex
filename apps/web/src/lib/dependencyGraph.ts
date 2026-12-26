@@ -135,6 +135,26 @@ export function layoutDependencyGraph(services: Service[], focusId: string | nul
   };
 }
 
+/**
+ * Where to scroll a new drawing to. A focused service is centred, so what it
+ * depends on and what depends on it both start in view. The whole catalogue
+ * starts at the left, halfway down: columns are centred against the tallest,
+ * so the top left corner of a large drawing is usually empty.
+ */
+export function initialScroll(
+  layout: GraphLayout,
+  focusId: string | null,
+  viewport: { width: number; height: number },
+): { left: number; top: number } {
+  const node = layout.nodes.find((entry) => entry.service.id === focusId);
+  const centreX = node ? node.x + NODE_WIDTH / 2 : 0;
+  const centreY = node ? node.y + NODE_HEIGHT / 2 : layout.height / 2;
+  return {
+    left: Math.max(0, centreX - viewport.width / 2),
+    top: Math.max(0, centreY - viewport.height / 2),
+  };
+}
+
 /** Every service reachable from `start` along `next`, not counting `start`. */
 export function reach(start: string, next: ReadonlyMap<string, string[]>): Set<string> {
   const seen = new Set<string>();
