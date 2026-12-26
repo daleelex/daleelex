@@ -82,7 +82,7 @@ Apply migrations and seed sample data:
 pnpm db:migrate && pnpm db:seed
 ```
 
-For a fuller catalogue (15 teams, 80 services, docs, made-up people and scorecard history), also run `pnpm db:seed:demo`. It only adds rows that are missing, so re-running it keeps your edits, and it refuses a non-local database unless you pass `--allow-remote`.
+For a fuller catalogue (30 teams, 250 services, docs, made-up people and scorecard history), also run `pnpm db:seed:demo`. It only adds rows that are missing, so re-running it keeps your edits, and it refuses a non-local database unless you pass `--allow-remote`.
 
 Start everything:
 

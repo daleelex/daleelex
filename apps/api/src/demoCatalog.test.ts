@@ -13,11 +13,26 @@ const teamIds = [...baseTeams, ...demoTeams].map(({ id }) => id);
 const serviceIds = [...baseServices, ...demoServices].map(({ id }) => id);
 
 describe('demo catalogue', () => {
-  it('adds up to 15 teams and 80 services with unique ids', () => {
-    expect(new Set(teamIds).size).toBe(15);
-    expect(teamIds).toHaveLength(15);
-    expect(new Set(serviceIds).size).toBe(80);
-    expect(serviceIds).toHaveLength(80);
+  it('adds up to 30 teams and 250 services with unique ids', () => {
+    expect(new Set(teamIds).size).toBe(30);
+    expect(teamIds).toHaveLength(30);
+    expect(new Set(serviceIds).size).toBe(250);
+    expect(serviceIds).toHaveLength(250);
+  });
+
+  // Ids include a position, so unique ids alone would not catch a repeated slug.
+  it('never repeats a service or its repository', () => {
+    expect(new Set(demoServices.map(({ repository }) => repository)).size).toBe(
+      demoServices.length,
+    );
+    expect(new Set(demoServices.map(({ name }) => name)).size).toBe(demoServices.length);
+  });
+
+  it('keeps ids that existing databases already hold', () => {
+    const ids = demoServices.map(({ id }) => id);
+    expect(ids[0]).toBe('svc-event-bus-101');
+    expect(ids[67]).toBe('svc-sms-relay-168');
+    expect(ids[68]).toBe('svc-edge-cdn-169');
   });
 
   it('refers only to teams and services that exist', () => {

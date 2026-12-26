@@ -2,23 +2,21 @@
 // It extends the base sample data in seed.ts, whose services it depends on by id.
 // This file is data and pure functions only; seedDemo.ts does the writing.
 
-type Gap = 'slo' | 'runbook' | 'dashboard' | 'docs';
-
-interface Entry {
-  slug: string;
-  name: string;
-  description: string;
-  type: 'api' | 'db' | 'web' | 'ml' | 'tool';
-  tier: 1 | 2 | 3;
-  team: string | null;
-  language: string | null;
-  /** Slugs of other demo services, or full ids of base sample services. */
-  deps?: string[];
-  tags?: string[];
-  lifecycle?: 'production' | 'beta' | 'deprecated';
-  /** What this service deliberately lacks, so health views have something to show. */
-  missing?: Gap[];
-}
+import { extraEntries, extraTeams } from './demoCatalogExtra.js';
+import {
+  ANALYTICS,
+  AUTH,
+  BILLING,
+  FLAGS,
+  GATEWAY,
+  NOTIFY,
+  PG,
+  RECS,
+  SEARCH,
+  USERS,
+  type Entry,
+  type Gap,
+} from './demoEntry.js';
 
 export const demoTeams = [
   ['platform-observability', 'Platform Observability'],
@@ -30,6 +28,7 @@ export const demoTeams = [
   ['product-support', 'Customer Support'],
   ['ops-fulfilment', 'Fulfilment'],
   ['corp-finance', 'Finance Systems'],
+  ...extraTeams,
 ].map(([id, name], index) => ({
   id: id!,
   name: name!,
@@ -37,17 +36,6 @@ export const demoTeams = [
   onCallSchedule: `PD-SCHED-${201 + index}`,
   managementSource: 'portal',
 }));
-
-const PG = 'svc-pg-main-006';
-const AUTH = 'svc-auth-001';
-const GATEWAY = 'svc-gw-002';
-const USERS = 'svc-users-003';
-const NOTIFY = 'svc-notify-004';
-const SEARCH = 'svc-search-005';
-const BILLING = 'svc-billing-007';
-const ANALYTICS = 'svc-analytics-008';
-const RECS = 'svc-recs-010';
-const FLAGS = 'svc-feature-flags-012';
 
 // prettier-ignore
 const entries: Entry[] = [
@@ -135,6 +123,8 @@ const entries: Entry[] = [
   { slug: 'pdf-renderer', name: 'PDF Renderer', description: 'Renders invoices and shipping labels to PDF.', type: 'tool', tier: 2, team: null, language: 'TypeScript', deps: ['object-storage'], missing: ['runbook', 'dashboard'] },
   { slug: 'geo-lookup', name: 'Geo Lookup', description: 'Resolves IP addresses to country and region.', type: 'api', tier: 3, team: null, language: 'Go', missing: ['slo', 'runbook', 'docs'] },
   { slug: 'sms-relay', name: 'SMS Relay', description: 'Old SMS sender kept alive for one regional carrier.', type: 'api', tier: 3, team: null, language: 'PHP', lifecycle: 'deprecated', missing: ['slo', 'runbook', 'dashboard', 'docs'] },
+  // Keep last: ids include the position, so the rows above must not move.
+  ...extraEntries,
 ];
 
 const RUNBOOK_BY_TYPE: Record<Entry['type'], string> = {
@@ -318,6 +308,51 @@ const PEOPLE = [
   'Dina Saleh',
   'Mateo Rojas',
   'Grace Mwangi',
+  'Aisha Bello',
+  'Bruno Costa',
+  'Chloe Dubois',
+  'David Osei',
+  'Emma Johansson',
+  'Felix Wagner',
+  'Giulia Romano',
+  'Hassan Aziz',
+  'Ines Carvalho',
+  'Jonas Weber',
+  'Kavya Nair',
+  'Liam Gallagher',
+  'Mina Park',
+  'Noah Fischer',
+  'Olga Ivanova',
+  'Pablo Herrera',
+  'Rania Khoury',
+  'Sofia Lund',
+  'Thabo Nkosi',
+  'Uma Krishnan',
+  'Victor Popescu',
+  'Wanjiru Kamau',
+  'Xavier Laurent',
+  'Yara Shaheen',
+  'Zain Malik',
+  'Astrid Holm',
+  'Bilal Chaudhry',
+  'Camila Vargas',
+  'Dmitri Volkov',
+  'Esra Kaya',
+  'Francesca Greco',
+  'George Mensah',
+  'Huda Rahman',
+  'Igor Horvat',
+  'Jasmine Lee',
+  'Kofi Asante',
+  'Lucia Navarro',
+  'Mehmet Aydin',
+  'Nora Eriksen',
+  'Oscar Lindgren',
+  'Paula Ribeiro',
+  'Rashid Hamdan',
+  'Selma Hodzic',
+  'Tomas Dvorak',
+  'Valentina Cruz',
 ];
 
 // `demo-user-` can never collide with a Clerk id (`user_…`), and example.com is
