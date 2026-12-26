@@ -1,0 +1,76 @@
+name: Demo data
+
+# Adds the made-up sample catalogue to production, or takes it away again. Manual-only,
+# like cd.yml, and it runs the tool that the last deploy put on the VM.
+#
+# Start with a preview: it reports what would change and writes nothing. This repo is
+# public and so are these logs, which is why the tool prints counts and never names.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do
+        type: choice
+        default: preview-load
+        options:
+          - preview-load
+          - load
+          - preview-remove
+          - remove
+      confirm:
+        description: To load or remove, type the action again
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-data
+  cancel-in-progress: false
+
+jobs:
+  demo-data:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      # Through env, never interpolated into a script, so input text cannot become shell.
+      ACTION: ${{ inputs.action }}
+      CONFIRM: ${{ inputs.confirm }}
+    steps:
+      - name: Check the request
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/master" ]; then
+            echo "Run this from master, not $GITHUB_REF_NAME." >&2
+            exit 1
+          fi
+          case "$ACTION" in
+            preview-load | preview-remove) ;;
+            load | remove)
+              if [ "$CONFIRM" != "$ACTION" ]; then
+                echo "This changes production. Type \"$ACTION\" in the confirm box to go ahead." >&2
+                exit 1
+              fi
+              ;;
+            *)
+              echo "Unknown action." >&2
+              exit 1
+              ;;
+          esac
+
+      - uses: actions/checkout@v4
+
+      - name: Configure SSH
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "${{ secrets.SSH_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Run it on the VM
+        run: |
+          ssh -i ~/.ssh/deploy_key -o UserKnownHostsFile=~/.ssh/known_hosts \
+            "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" 'bash -s' \
+            -- "$ACTION" < scripts/demo-data-remote.sh
