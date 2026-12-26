@@ -94,6 +94,24 @@ describe('registered checks', () => {
     );
   });
 
+  it('never ask GitHub about a demo service, but still run the other checks', async () => {
+    const unexpected = async () => {
+      throw new Error('GitHub was asked about a demo repository');
+    };
+    const { results, errors } = await runChecks(
+      checks,
+      [{ ...complete, repository: 'daleelex-demo/auth-gateway' }],
+      { exists: unexpected, hasReadme: unexpected, openVulnerabilityAlerts: unexpected },
+    );
+
+    expect(errors).toEqual([]);
+    expect(statuses(results, complete.id)).toEqual({
+      'owner-assigned': 'pass',
+      'slo-defined': 'pass',
+      'runbook-linked': 'pass',
+    });
+  });
+
   it('fail a repository with no README', async () => {
     const { results } = await runChecks(checks, [complete], {
       ...reachable,

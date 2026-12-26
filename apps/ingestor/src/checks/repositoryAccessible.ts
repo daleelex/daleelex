@@ -6,6 +6,7 @@ export const repositoryAccessible: Check = {
   label: 'Repository accessible',
   category: 'basics',
   weight: 6,
+  asksGitHub: true,
   async run({ service, github }) {
     const { repository } = service;
     if (!repository) {

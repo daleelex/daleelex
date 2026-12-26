@@ -3,6 +3,15 @@ import type { CheckContext, CheckResult, RepositoryProbe } from './types.js';
 export const REPOSITORY = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 
 /**
+ * Whether a repository belongs to the made-up catalogue that apps/api/prisma
+ * seeds. None of them exist, so asking GitHub would only burn rate limit and
+ * turn every demo scorecard red.
+ */
+export function isDemoRepository(repository: string | null): boolean {
+  return repository?.startsWith('daleelex-demo/') ?? false;
+}
+
+/**
  * For checks that inspect the contents of a service's repository: either the
  * repository to ask GitHub about, or the reason there is nothing to ask.
  *
