@@ -1,116 +1,61 @@
+// Adds the sample catalogue to a database, or takes it away again.
+//
+//   (no flags)          add whatever is missing
+//   --remove            delete the sample rows
+//   --preview           with either: say what would happen, and change nothing
+//   --backup-dir <dir>  dump the database there first, and stop if that fails
+//   --allow-remote      write to a database that is not on this machine
 import '../src/env.js';
-import { PrismaClient } from '@prisma/client';
-import {
-  buildMemberships,
-  buildScorecardHistory,
-  demoChecks,
-  demoServices,
-  demoTeams,
-  demoUsers,
-  isLocalDatabase,
-} from './demoCatalog.js';
-import { services as baseServices, teams as baseTeams } from './seed.js';
+import { parseArgs } from 'node:util';
+import { Prisma, PrismaClient } from '@prisma/client';
+import { backUpDatabase } from './backup.js';
+import { isLocalDatabase } from './demoCatalog.js';
+import { applyLoad, applyRemoval, countOwnRows, planLoad, planRemoval } from './demoData.js';
 
-const ALLOW_REMOTE = '--allow-remote';
-
-// Insert-only: a row that already exists is never changed, so this can be re-run
-// without undoing edits made in the portal. A demo service's links, dependencies and
-// docs are written only when the service itself is created, for the same reason.
-async function main(prisma: PrismaClient) {
-  if (!isLocalDatabase(process.env.DATABASE_URL) && !process.argv.includes(ALLOW_REMOTE)) {
-    throw new Error(
-      `DATABASE_URL is not a local database. Pass ${ALLOW_REMOTE} to load demo data anyway.`,
-    );
-  }
-
-  const [baseTeamCount, baseServiceCount] = await Promise.all([
-    prisma.team.count({ where: { id: { in: baseTeams.map(({ id }) => id) } } }),
-    prisma.service.count({ where: { id: { in: baseServices.map(({ id }) => id) } } }),
-  ]);
-  if (baseTeamCount < baseTeams.length || baseServiceCount < baseServices.length) {
-    throw new Error('The base sample data is missing or incomplete. Run `pnpm db:seed` first.');
-  }
-
-  const serviceIds = demoServices.map(({ id }) => id);
-
-  const added = await prisma.$transaction(
-    async (tx) => {
-      const teams = await tx.team.createMany({ data: demoTeams, skipDuplicates: true });
-
-      const existing = await tx.service.findMany({
-        where: { id: { in: serviceIds } },
-        select: { id: true },
-      });
-      const existingIds = new Set(existing.map(({ id }) => id));
-      const missing = demoServices.filter(({ id }) => !existingIds.has(id));
-
-      await tx.service.createMany({
-        data: missing.map(
-          ({ links: _links, dependsOn: _deps, docs: _docs, ...service }) => service,
-        ),
-      });
-      await tx.link.createMany({
-        data: missing.flatMap(({ id, links }) => links.map((link) => ({ serviceId: id, ...link }))),
-      });
-      await tx.serviceDependency.createMany({
-        data: missing.flatMap(({ id, dependsOn }) =>
-          dependsOn.map((dependsOnId) => ({ serviceId: id, dependsOnId })),
-        ),
-      });
-      const docs = await tx.serviceDoc.createMany({
-        data: missing.flatMap(({ id, docs }) => docs.map((doc) => ({ serviceId: id, ...doc }))),
-      });
-
-      // Members follow their user row: someone an admin removed from a team stays removed.
-      const existingUsers = await tx.user.findMany({
-        where: { id: { in: demoUsers.map(({ id }) => id) } },
-        select: { id: true },
-      });
-      const existingUserIds = new Set(existingUsers.map(({ id }) => id));
-      const newUsers = demoUsers.filter(({ id }) => !existingUserIds.has(id));
-      const newUserIds = new Set(newUsers.map(({ id }) => id));
-      await tx.user.createMany({ data: newUsers });
-      const memberships = await tx.teamMembership.createMany({
-        data: buildMemberships([...baseTeams, ...demoTeams].map(({ id }) => id)).filter(
-          ({ userId }) => newUserIds.has(userId),
-        ),
-      });
-
-      await tx.scorecardCheck.createMany({ data: demoChecks, skipDuplicates: true });
-      // Base services get history too, unless a real ingestor run has scored them.
-      const unscored = await tx.service.findMany({
-        where: {
-          id: { in: [...baseServices.map(({ id }) => id), ...serviceIds] },
-          deletedAt: null,
-          scorecardResults: { none: {} },
-        },
-        select: {
-          id: true,
-          ownerTeamId: true,
-          repository: true,
-          sloTarget: true,
-          sloWindow: true,
-          links: { select: { type: true } },
-        },
-      });
-      const now = new Date();
-      const scorecardResults = await tx.scorecardResult.createMany({
-        data: unscored.flatMap((service) => buildScorecardHistory(service, now)),
-      });
-
-      return {
-        teams: teams.count,
-        services: missing.length,
-        docs: docs.count,
-        users: newUsers.length,
-        memberships: memberships.count,
-        scorecardResults: scorecardResults.count,
-      };
-    },
-    { timeout: 30_000 },
+const counts = (plan: Record<string, unknown>) =>
+  Object.fromEntries(
+    Object.entries(plan).map(([key, value]) => [key, Array.isArray(value) ? value.length : value]),
   );
 
-  console.log('Demo rows added:', added);
+async function main(prisma: PrismaClient) {
+  const { values: options } = parseArgs({
+    options: {
+      remove: { type: 'boolean', default: false },
+      preview: { type: 'boolean', default: false },
+      'backup-dir': { type: 'string' },
+      'allow-remote': { type: 'boolean', default: false },
+    },
+  });
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error('DATABASE_URL is not set.');
+  if (!options.preview && !options['allow-remote'] && !isLocalDatabase(url)) {
+    throw new Error('DATABASE_URL is not a local database. Pass --allow-remote to change it.');
+  }
+
+  if (!options.preview && options['backup-dir'] !== undefined) {
+    if (!options['backup-dir']) throw new Error('--backup-dir needs a directory.');
+    console.log('Backup written:', backUpDatabase(url, options['backup-dir']));
+  }
+
+  await prisma.$transaction(
+    async (tx) => {
+      // The database itself then refuses any write, whatever the code below does.
+      if (options.preview) await tx.$executeRaw`SET TRANSACTION READ ONLY`;
+
+      console.log('Not sample data, and never touched:', await countOwnRows(tx));
+      if (options.remove) {
+        const plan = await planRemoval(tx);
+        if (!options.preview) await applyRemoval(tx, plan);
+        console.log(options.preview ? 'Would remove:' : 'Removed:', counts(plan));
+      } else {
+        const plan = await planLoad(tx);
+        if (!options.preview) await applyLoad(tx, plan);
+        console.log(options.preview ? 'Would add:' : 'Added:', counts(plan));
+      }
+    },
+    // Repeatable read, so the plan cannot go stale between being made and applied.
+    { timeout: 60_000, isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+  );
 }
 
 const prisma = new PrismaClient();

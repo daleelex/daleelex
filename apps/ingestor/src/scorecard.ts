@@ -1,4 +1,5 @@
 import type { Check, CheckResult, CheckService, RepositoryProbe } from './checks/index.js';
+import { isDemoRepository } from './checks/repository.js';
 
 export interface FreshResult extends CheckResult {
   serviceId: string;
@@ -25,6 +26,9 @@ export interface StoredResult {
  * being unreachable, and recording that as a failure would turn an outage on
  * our side into a wave of red scorecards. The previous result stands until the
  * check can be run again.
+ *
+ * Demo services get no result from checks that ask GitHub, for the same reason:
+ * whatever the demo seed recorded stands.
  */
 export async function runChecks(
   checks: readonly Check[],
@@ -35,7 +39,9 @@ export async function runChecks(
   const errors: CheckError[] = [];
 
   for (const service of services) {
+    const demo = isDemoRepository(service.repository);
     for (const check of checks) {
+      if (demo && check.asksGitHub) continue;
       try {
         const result = await check.run({ service, github });
         results.push({ serviceId: service.id, checkId: check.id, ...result });

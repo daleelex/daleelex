@@ -49,5 +49,7 @@ export interface Check {
   category: ScorecardCategory;
   /** Relative importance, 1-10. */
   weight: number;
+  /** Set when the check asks GitHub about the repository, so demo services skip it. */
+  asksGitHub?: true;
   run(ctx: CheckContext): Promise<CheckResult>;
 }

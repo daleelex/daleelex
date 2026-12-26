@@ -6,6 +6,7 @@ import { GitHubCatalogClient } from './githubCatalog.js';
 import { planCatalogSync } from './catalogSync.js';
 import { GitHubRepositoryClient } from './githubRepositories.js';
 import { checks } from './checks/index.js';
+import { isDemoRepository } from './checks/repository.js';
 import { changedResults, runChecks, type StoredResult } from './scorecard.js';
 import { parseIntervalMinutes } from './schedule.js';
 
@@ -252,10 +253,12 @@ async function syncTechDocs(client: PrismaClient, github: GitHubDocsClient) {
   // Not GITHUB_REF — GitHub Actions sets that to the portal repo's own ref,
   // which would silently override the default when syncing other repositories.
   const ref = process.env.DOCS_SYNC_REF ?? 'HEAD';
-  const services = await client.service.findMany({
-    where: { deletedAt: null, repository: { not: null } },
-    select: { id: true, repository: true },
-  });
+  const services = (
+    await client.service.findMany({
+      where: { deletedAt: null, repository: { not: null } },
+      select: { id: true, repository: true },
+    })
+  ).filter(({ repository }) => !isDemoRepository(repository));
 
   let synced = 0;
   let failed = 0;

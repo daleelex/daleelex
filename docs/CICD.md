@@ -464,3 +464,34 @@ no tooling for this yet; treat it as a "stop and think" moment, not a scripted s
   means CD doesn't actually know CI passed — see the first bullet above; the two gaps
   are related and would likely get fixed together if `workflow_run` comes back as the
   trigger.
+
+## 9. Demo data in production
+
+Deploying never loads sample data. The **Demo data** workflow
+(`.github/workflows/demo-data.yml`) does, by running `dist/demo/prisma/seedDemo.js` from
+the deployed release, so deploy first. It is dispatched manually from `master`:
+
+| Action           | What it does                                                           |
+| ---------------- | ---------------------------------------------------------------------- |
+| `preview-load`   | Reports what a load would add. Runs in a read-only transaction.        |
+| `load`           | Adds the missing sample rows. Rows that already exist are not changed. |
+| `preview-remove` | Reports what a removal would delete. Also read-only.                   |
+| `remove`         | Deletes the sample rows.                                               |
+
+`load` and `remove` need the action typed again in the confirm box. Both first dump the
+whole database to `/opt/daleelex/backups/` on the VM and stop if that fails, so the VM
+needs `pg_dump` and `pg_restore` at least as new as the Postgres server. Nothing prunes
+those dumps, and they hold real data: delete them once they are no longer needed.
+
+This repo is public, so the workflow logs are too. The tool prints counts, never names.
+
+**What removal leaves alone.** A sample service stays if it was given another repository,
+is managed from a repository, has documents written in the portal, or is something a
+remaining service depends on. A sample team stays if it was renamed, still owns a
+service, or has a real person in it. Other edits do not protect a row, and removal cannot
+tell who created it: an unused sample team goes even if it was there before the load.
+
+**The ingestor.** Sample services live under `daleelex-demo/`, which does not exist on
+GitHub. The ingestor never asks GitHub about them, so their README, repository and
+vulnerability results stay as seeded; the other checks run as usual. Sample services
+seeded before this was added keep their old repository names and are treated as real.

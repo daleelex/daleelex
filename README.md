@@ -82,7 +82,7 @@ Apply migrations and seed sample data:
 pnpm db:migrate && pnpm db:seed
 ```
 
-For a fuller catalogue (30 teams, 250 services, docs, made-up people and scorecard history), also run `pnpm db:seed:demo`. It only adds rows that are missing, so re-running it keeps your edits, and it refuses a non-local database unless you pass `--allow-remote`.
+For a fuller catalogue (30 teams, 250 services, docs, made-up people and scorecard history), also run `pnpm db:seed:demo`. It only adds rows that are missing, so re-running it keeps your edits. Add `--preview` to see what it would do, or `--remove` to take the sample data away again. It refuses to change a non-local database unless you pass `--allow-remote`; for production, use the [Demo data workflow](docs/CICD.md#9-demo-data-in-production).
 
 Start everything:
 
@@ -184,6 +184,7 @@ Request and response types live in `packages/shared` so the API and the web app 
 | New DB migration | `pnpm db:migrate` |
 | Seed the database | `pnpm db:seed` |
 | Add the large demo data set | `pnpm db:seed:demo` |
+| Remove the sample data | `pnpm db:seed:demo --remove` |
 | Sync repository docs | `pnpm docs:sync` |
 | Run one workspace's tests | `pnpm --filter @daleelex/api test` |
 | Browser e2e suite | `pnpm --filter @daleelex/web e2e` |
