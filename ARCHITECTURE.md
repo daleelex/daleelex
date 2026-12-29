@@ -85,6 +85,12 @@ changed at their source so ingestion cannot silently overwrite portal changes. C
 edits use last-write-wins for the first implementation. Add optimistic concurrency only if real
 editing conflicts justify the additional contract and UI complexity.
 
+## Repositories waiting to be imported
+
+The ingestor records repositories nobody has registered in `repository_candidates`, with details
+suggested from GitHub, and the API serves that table to administrators. The API still never calls
+GitHub. A candidate is not a service: suggestions stay out of `services` until a person accepts one.
+
 ## Scorecard model
 
 Scorecards tell a team whether their service meets the bar for production. Each check implements:

@@ -132,7 +132,7 @@ Each app loads a plain `.env` from its own directory (`apps/api/src/env.ts` does
 | `DATABASE_URL` | yes | Same Postgres as the API. |
 | `GITHUB_TOKEN` | for any sync | Token with read access to the repositories being scanned. The vulnerability scorecard check also needs read access to Dependabot alerts; without it that check is skipped, not failed. |
 | `GITHUB_API_URL` | no | Defaults to `https://api.github.com`; override for GitHub Enterprise. |
-| `GITHUB_ORG` | for catalog sync | Organisation to scan for `catalog-info.yaml`. Unset disables catalog ingestion. |
+| `GITHUB_ORG` | for catalog sync | Organisation to scan for `catalog-info.yaml` and for repositories to import. Unset disables both. |
 | `CATALOG_SYNC_REF` | no | Branch/tag/commit to read `catalog-info.yaml` from. Defaults to each repo's default branch. |
 | `DOCS_SYNC_REF` | no | Git ref to sync docs from. Defaults to `HEAD`. |
 | `INGEST_INTERVAL_MINUTES` | no | Minutes between runs. Unset runs once and exits, which is what `pnpm docs:sync` wants; production sets `60` so the ingestor stays up and repeats. |
@@ -255,6 +255,18 @@ Behaviour worth knowing before you point it at a real organisation:
   since that points at the token or `GITHUB_ORG` rather than at every service being withdrawn.
 - Portal-managed services are never retired by ingestion.
 
+### Finding repositories to import
+
+Each run also records the repositories that have no `catalog-info.yaml` and that no service points
+at. Administrators see them under **Catalog → Import from GitHub**, with a suggested service ID and
+name, and a suggested owner: the team on the last catch-all (`*`) line of CODEOWNERS. The page is a
+preview for now; nothing on it can be added to the catalogue yet.
+
+- Archived repositories are left out, and forks are hidden until you ask for them.
+- CODEOWNERS is only read again after a push, so later runs cost far fewer requests than the first.
+- A repository leaves the list once it is in the catalogue, archived or deleted. A run in which
+  GitHub lists no repositories at all removes nothing.
+
 DaleelEx registers itself: see [catalog-info.yaml](./catalog-info.yaml) at the repository root.
 
 ## API surface
@@ -278,6 +290,7 @@ All routes are served under the `/api/v1` prefix.
 | `POST` | `/teams` | admin | Create a team. |
 | `PATCH` | `/teams/:id` | admin | Update a team. |
 | `DELETE` | `/teams/:id` | admin | Delete a portal-managed team that owns no services. |
+| `GET` | `/import/repositories` | admin | GitHub repositories not in the catalogue yet, with suggested details. |
 | `GET` | `/docs` | signed in | TechDocs index across services. |
 | `GET` | `/services/:id/docs` | signed in | Documents for one service. |
 | `GET` | `/services/:id/docs/:docId` | signed in | One document. |
@@ -324,7 +337,7 @@ Misconfiguration is reported as a server problem, not a user problem: with no `C
 
 PostgreSQL in every environment — no SQLite anywhere, because environment parity matters. Prisma is the ORM; the schema lives in [schema.prisma](apps/api/prisma/schema.prisma).
 
-Core models: `Team`, `Service`, `ServiceDependency`, `Link`, `ScorecardCheck`, `ScorecardResult`, `ServiceDoc`, `User`, `IntegrationConfig`.
+Core models: `Team`, `Service`, `ServiceDependency`, `Link`, `ScorecardCheck`, `ScorecardResult`, `ServiceDoc`, `User`, `IntegrationConfig`, `RepositoryCandidate`.
 
 **Every schema change goes through a Prisma migration — no exceptions, including in dev.**
 
