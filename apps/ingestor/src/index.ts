@@ -2,8 +2,9 @@ import './env.js';
 import { Prisma, PrismaClient } from '@prisma/client';
 import type { ManagementSource } from '@daleelex/shared';
 import { GitHubDocsClient } from './githubDocs.js';
-import { GitHubCatalogClient } from './githubCatalog.js';
+import { GitHubCatalogClient, type RepositoryListing } from './githubCatalog.js';
 import { planCatalogSync } from './catalogSync.js';
+import { ownerSlug, planDiscovery } from './discovery.js';
 import { GitHubRepositoryClient } from './githubRepositories.js';
 import { checks } from './checks/index.js';
 import { isDemoRepository } from './checks/repository.js';
@@ -128,7 +129,9 @@ async function syncCatalog(
   // Same escape hatch as DOCS_SYNC_REF: normally the default branch, but a
   // branch can be named while testing a change to the contract.
   const ref = process.env.CATALOG_SYNC_REF;
-  const repositories = await github.listRepositories(org);
+  const startedAt = new Date();
+  const listings = await github.listRepositories(org);
+  const repositories = listings.map((listing) => listing.repository);
   const files = [];
   const unreadable = new Set<string>();
   let failed = 0;
@@ -246,6 +249,88 @@ async function syncCatalog(
     failed,
   });
 
+  if (!dryRun) {
+    failed += await syncCandidates(client, github, {
+      listings,
+      registered: files.map((file) => file.repository),
+      unreadable,
+      startedAt,
+    });
+  }
+
+  return failed;
+}
+
+/**
+ * Records the repositories no service points at yet, with suggestions for
+ * importing them. Runs after the catalogue is written so that a service synced
+ * a moment ago is not offered for import.
+ */
+async function syncCandidates(
+  client: PrismaClient,
+  github: GitHubCatalogClient,
+  scan: {
+    listings: RepositoryListing[];
+    registered: string[];
+    unreadable: ReadonlySet<string>;
+    startedAt: Date;
+  },
+) {
+  const [services, stored] = await Promise.all([
+    client.service.findMany({
+      where: { deletedAt: null, repository: { not: null } },
+      select: { repository: true },
+    }),
+    client.repositoryCandidate.findMany({ select: { repository: true, ownerCheckedAt: true } }),
+  ]);
+
+  const plan = planDiscovery({
+    listings: scan.listings,
+    catalogued: [...scan.registered, ...services.map((service) => service.repository!)],
+    unreadable: scan.unreadable,
+    stored: new Map(stored.map((row) => [row.repository, row.ownerCheckedAt])),
+  });
+
+  let failed = 0;
+  for (const { fields, readOwner } of plan.candidates) {
+    let owner = {};
+    if (readOwner) {
+      try {
+        const source = await github.fetchCodeowners(fields.repository);
+        owner = {
+          suggestedOwnerSlug: source === null ? null : ownerSlug(source, fields.repository),
+          // The start of the run, not now: a push that lands while we read must
+          // still look newer than this check.
+          ownerCheckedAt: scan.startedAt,
+        };
+      } catch (error) {
+        failed += 1;
+        log('discovery.owner-failed', {
+          repository: fields.repository,
+          message: errorMessage(error),
+        });
+      }
+    }
+
+    const data = { ...fields, ...owner, lastSeenAt: scan.startedAt };
+    await client.repositoryCandidate.upsert({
+      where: { repository: fields.repository },
+      create: data,
+      update: data,
+    });
+  }
+
+  if (plan.removalsHeld) log('discovery.removal-held', { message: plan.removalsHeld });
+  if (plan.removals.length > 0) {
+    await client.repositoryCandidate.deleteMany({ where: { repository: { in: plan.removals } } });
+  }
+
+  log('discovery.completed', {
+    candidates: plan.candidates.length,
+    ownersRead: plan.candidates.filter((candidate) => candidate.readOwner).length,
+    removed: plan.removals.length,
+    failed,
+  });
   return failed;
 }
 

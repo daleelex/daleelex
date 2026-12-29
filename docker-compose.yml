@@ -121,6 +121,9 @@ services:
       # rather than a failure.
       - GITHUB_TOKEN
       - GITHUB_API_URL
+      # Organisation to scan. Without it neither the catalogue nor the Import page fills.
+      - GITHUB_ORG
+      - CATALOG_SYNC_REF
       - DOCS_SYNC_REF
     depends_on:
       postgres:

@@ -176,3 +176,27 @@ model IntegrationConfig {
 
   @@map("integration_configs")
 }
+
+/// A GitHub repository that no service in the catalogue points at yet, with what
+/// the ingestor could work out about it. Written only by the ingestor; nothing here
+/// is in the catalogue until someone accepts it.
+model RepositoryCandidate {
+  /// "owner/repo"
+  repository         String    @id
+  description        String?
+  language           String?
+  topics             String[]
+  fork               Boolean
+  private            Boolean
+  pushedAt           DateTime? @map("pushed_at")
+  suggestedId        String    @map("suggested_id")
+  suggestedName      String    @map("suggested_name")
+  /// From CODEOWNERS. Not a foreign key: the team may not exist in the portal yet.
+  suggestedOwnerSlug String?   @map("suggested_owner_slug")
+  /// When CODEOWNERS was last read; null until a read succeeds, so failures are retried.
+  ownerCheckedAt     DateTime? @map("owner_checked_at")
+  firstSeenAt        DateTime  @default(now()) @map("first_seen_at")
+  lastSeenAt         DateTime  @map("last_seen_at")
+
+  @@map("repository_candidates")
+}
