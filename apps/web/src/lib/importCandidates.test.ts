@@ -15,27 +15,34 @@ const candidate = (
   pushedAt: null,
   suggestedId: 'svc-x',
   suggestedName: 'X',
-  suggestedOwner: null,
+  suggestedOwners: [],
+  ignored: false,
   ...overrides,
 });
 
 const CANDIDATES = [
   candidate('acme/payments', {
     topics: ['billing'],
-    suggestedOwner: { teamId: 'core', teamName: 'Core Platform' },
+    suggestedOwners: [{ teamId: 'core', teamName: 'Core Platform' }],
   }),
   candidate('acme/search'),
   candidate('acme/react', { fork: true }),
+  candidate('acme/talks', { ignored: true }),
 ];
 
-const names = (search: string, showForks = false) =>
-  filterCandidates(CANDIDATES, { search, showForks }).map((c) => c.repository);
+const names = (search: string, showForks = false, ignored = false) =>
+  filterCandidates(CANDIDATES, { search, showForks, ignored }).map((c) => c.repository);
 
 describe('filterCandidates', () => {
   it('hides forks until they are asked for, even from a search', () => {
     expect(names('')).toEqual(['acme/payments', 'acme/search']);
     expect(names('react')).toEqual([]);
     expect(names('react', true)).toEqual(['acme/react']);
+  });
+
+  it('keeps ignored repositories on their own list', () => {
+    expect(names('talks')).toEqual([]);
+    expect(names('', false, true)).toEqual(['acme/talks']);
   });
 
   it('searches topics and the suggested owner as well as the name', () => {
