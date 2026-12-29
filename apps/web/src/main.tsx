@@ -6,6 +6,7 @@ import { ClerkProvider, Show, RedirectToSignIn } from '@clerk/react';
 import { Layout } from './components/Layout';
 import { HomePage } from './pages/HomePage';
 import { ServicesPage } from './pages/ServicesPage';
+import { ImportPage } from './pages/ImportPage';
 import { TeamsPage } from './pages/TeamsPage';
 import { TechDocsPage } from './pages/TechDocsPage';
 import { ScorecardsPage } from './pages/ScorecardsPage';
@@ -49,6 +50,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
             >
               <Route index element={<HomePage />} />
               <Route path="services" element={<ServicesPage />} />
+              <Route path="import" element={<ImportPage />} />
               <Route path="dependencies" element={<DependenciesPage />} />
               <Route path="teams" element={<TeamsPage />} />
               <Route path="docs" element={<TechDocsPage />} />

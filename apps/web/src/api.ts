@@ -30,6 +30,7 @@ import type {
   ScorecardSummaryResponse,
   ScorecardChangesResponse,
   ScorecardTrendResponse,
+  RepositoryCandidateListResponse,
   AssistantQueryRequest,
   AssistantQueryResponse,
 } from '@daleelex/shared';
@@ -180,6 +181,8 @@ export const api = {
     getWithAuth<ScorecardChangesResponse>(`/scorecards/changes?days=${days}`, token),
   scorecardTrend: (days: number, token: string) =>
     getWithAuth<ScorecardTrendResponse>(`/scorecards/trend?days=${days}`, token),
+  repositoryCandidates: (token: string) =>
+    getWithAuth<RepositoryCandidateListResponse>('/import/repositories', token),
   techDocsIndex: (token: string) => getWithAuth<TechDocsIndexResponse>('/docs', token),
   serviceDocs: (serviceId: string, token: string) =>
     getWithAuth<ServiceDocListResponse>(`/services/${serviceId}/docs`, token),

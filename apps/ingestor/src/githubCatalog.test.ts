@@ -15,13 +15,43 @@ describe('GitHubCatalogClient.listRepositories', () => {
         ]),
       );
 
-    const repositories = await client(fetcher).listRepositories('acme');
+    const listings = await client(fetcher).listRepositories('acme');
+    const repositories = listings.map((listing) => listing.repository);
 
     expect(repositories).toHaveLength(101);
     expect(repositories).toContain('acme/late');
     expect(repositories).not.toContain('acme/retired');
     expect(fetcher).toHaveBeenCalledTimes(2);
     expect(String(fetcher.mock.calls[1][0])).toContain('page=2');
+  });
+
+  it('keeps what the import suggestions are built from', async () => {
+    const fetcher: Fetcher = vi.fn().mockResolvedValueOnce(
+      jsonResponse([
+        {
+          full_name: 'acme/payments',
+          archived: false,
+          description: ' Takes payments ',
+          language: 'Go',
+          topics: ['billing'],
+          fork: false,
+          private: true,
+          pushed_at: '2026-12-01T10:00:00Z',
+        },
+      ]),
+    );
+
+    await expect(client(fetcher).listRepositories('acme')).resolves.toEqual([
+      {
+        repository: 'acme/payments',
+        description: 'Takes payments',
+        language: 'Go',
+        topics: ['billing'],
+        fork: false,
+        private: true,
+        pushedAt: new Date('2026-12-01T10:00:00Z'),
+      },
+    ]);
   });
 
   it('refuses an organisation name that is not one', async () => {
@@ -60,6 +90,36 @@ describe('GitHubCatalogClient.fetchCatalogFile', () => {
     const fetcher: Fetcher = vi.fn().mockResolvedValueOnce(new Response('', { status: 500 }));
 
     await expect(client(fetcher).fetchCatalogFile('acme/payments')).rejects.toThrow('(500)');
+  });
+});
+
+describe('GitHubCatalogClient.fetchCodeowners', () => {
+  it('stops at the first location that has the file, in GitHub’s order', async () => {
+    const fetcher: Fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('', { status: 404 }))
+      .mockResolvedValueOnce(
+        jsonResponse({
+          encoding: 'base64',
+          content: Buffer.from('* @acme/core\n').toString('base64'),
+          sha: 'blob-1',
+        }),
+      );
+
+    await expect(client(fetcher).fetchCodeowners('acme/payments')).resolves.toBe('* @acme/core\n');
+    expect(fetcher.mock.calls.map(([url]) => String(url).split('/contents/')[1])).toEqual([
+      '.github/CODEOWNERS',
+      'CODEOWNERS',
+    ]);
+  });
+
+  it('is null when no location has one', async () => {
+    const fetcher: Fetcher = vi
+      .fn()
+      .mockImplementation(async () => new Response('', { status: 404 }));
+
+    await expect(client(fetcher).fetchCodeowners('acme/payments')).resolves.toBeNull();
+    expect(fetcher).toHaveBeenCalledTimes(3);
   });
 });
 

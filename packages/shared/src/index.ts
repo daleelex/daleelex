@@ -386,3 +386,26 @@ export type AssistantErrorCode =
   | 'assistant_unavailable'
   | 'assistant_timeout'
   | 'assistant_overloaded';
+
+/** A GitHub repository that is not in the catalogue yet. Nothing here is confirmed. */
+export interface RepositoryCandidate {
+  /** "owner/repo" */
+  repository: string;
+  description: string | null;
+  language: string | null;
+  topics: string[];
+  fork: boolean;
+  private: boolean;
+  pushedAt: string | null;
+  suggestedId: string;
+  suggestedName: string;
+  /** From CODEOWNERS. `teamName` is null when the portal has no team with that ID yet. */
+  suggestedOwner: { teamId: string; teamName: string | null } | null;
+}
+
+export interface RepositoryCandidateListResponse {
+  data: RepositoryCandidate[];
+  total: number;
+  /** When the ingestor last saw any of these; null when there are none. */
+  scannedAt: string | null;
+}
