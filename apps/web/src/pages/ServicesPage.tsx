@@ -147,13 +147,17 @@ export function ServicesPage() {
     <>
       <TopBarActions>
         {isAdmin && (
-          <Link className="import-link" to="/import">
-            Import from GitHub
+          <Link className="import-link" to="/import" aria-label="Import from GitHub">
+            Import<span className="import-link-source"> from GitHub</span>
           </Link>
         )}
-        <button className="register-btn" onClick={() => setRegistering(true)}>
+        <button
+          className="register-btn"
+          aria-label="Register service"
+          onClick={() => setRegistering(true)}
+        >
           <PlusIcon />
-          Register service
+          <span className="register-label">Register service</span>
         </button>
       </TopBarActions>
 

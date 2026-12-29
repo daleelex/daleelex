@@ -60,7 +60,8 @@
     display: grid;
   }
 
-  .search-trigger {
+  /* The extra class beats the fixed .search width in styles.css, which loads later. */
+  .topbar .search-trigger {
     width: auto;
     flex: 0 0 auto;
   }
