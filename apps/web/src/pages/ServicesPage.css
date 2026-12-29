@@ -325,3 +325,22 @@
     grid-template-columns: 1fr;
   }
 }
+
+.import-link {
+  padding: 7px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.import-link:hover {
+  background: var(--panel-2);
+}
+
+.import-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

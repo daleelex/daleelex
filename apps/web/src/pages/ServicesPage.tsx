@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useUser } from '@clerk/react';
 import type { Service } from '@daleelex/shared';
 import { ServiceCard } from '../components/ServiceCard';
 import { ServiceTable } from '../components/ServiceTable';
@@ -37,6 +38,8 @@ type CatalogNotice = {
 
 export function ServicesPage() {
   const withToken = useWithToken();
+  const { user } = useUser();
+  const isAdmin = user?.publicMetadata.role === 'admin';
   const [params, setParams] = useSearchParams();
   const [registering, setRegistering] = useState(false);
   const [notice, setNotice] = useState<CatalogNotice | null>(null);
@@ -143,6 +146,11 @@ export function ServicesPage() {
   return (
     <>
       <TopBarActions>
+        {isAdmin && (
+          <Link className="import-link" to="/import">
+            Import from GitHub
+          </Link>
+        )}
         <button className="register-btn" onClick={() => setRegistering(true)}>
           <PlusIcon />
           Register service

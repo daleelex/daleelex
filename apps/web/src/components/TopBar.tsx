@@ -6,6 +6,7 @@ import './TopBar.css';
 const PAGE_LABELS: Record<string, string> = {
   '/': 'Home',
   '/services': 'Catalog',
+  '/import': 'Import',
   '/teams': 'Teams',
   '/docs': 'TechDocs',
   '/scorecards': 'Scorecards',
