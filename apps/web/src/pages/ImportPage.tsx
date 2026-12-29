@@ -59,8 +59,9 @@ export function ImportPage() {
       )}
       {data && data.total === 0 && (
         <p className="import-empty">
-          No repositories are waiting to be imported. New ones appear after the ingestor’s next run,
-          which needs <code>GITHUB_TOKEN</code> and <code>GITHUB_ORG</code> to be set.
+          No repositories are waiting to be imported. Either every repository found is already in
+          the catalog, or the ingestor has not scanned GitHub yet. If you expected some here, check
+          that it has <code>GITHUB_TOKEN</code> and <code>GITHUB_ORG</code> set and has run since.
         </p>
       )}
 
