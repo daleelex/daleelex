@@ -91,6 +91,11 @@ The ingestor records repositories nobody has registered in `repository_candidate
 suggested from GitHub, and the API serves that table to administrators. The API still never calls
 GitHub. A candidate is not a service: suggestions stay out of `services` until a person accepts one.
 
+The ingestor owns that table except for `ignored_at`, which the API sets, so an administrator's
+decision survives every scan. Importing takes a lock on the candidate row, because nothing in the
+schema stops two services naming the same repository. `services.imported_at` records which services
+came from here, since afterwards they look like any other portal-managed one.
+
 ## Scorecard model
 
 Scorecards tell a team whether their service meets the bar for production. Each check implements:

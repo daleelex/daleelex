@@ -259,8 +259,17 @@ Behaviour worth knowing before you point it at a real organisation:
 
 Each run also records the repositories that have no `catalog-info.yaml` and that no service points
 at. Administrators see them under **Catalog → Import from GitHub**, with a suggested service ID and
-name, and a suggested owner: the team on the last catch-all (`*`) line of CODEOWNERS. The page is a
-preview for now; nothing on it can be added to the catalogue yet.
+name, and the teams on the last catch-all (`*`) line of CODEOWNERS as possible owners. From there an
+administrator can import repositories as portal-managed services, one or many at a time, or ignore
+the ones that are not services.
+
+- Type, tier and lifecycle have to be chosen, because GitHub says nothing about them. A CODEOWNERS
+  team that DaleelEx does not have is only created when someone picks it.
+- Repositories are imported independently. One that fails, say because its ID is taken, stays on the
+  list with the reason and does not hold up the others.
+- Ignored repositories stay ignored across runs until someone puts them back.
+- Adding a `catalog-info.yaml` to an imported repository does not hand the service over yet: it is
+  still managed in the portal, so ingestion reports the file and skips it.
 
 - Archived repositories are left out, and forks are hidden until you ask for them.
 - CODEOWNERS is only read again after a push, so later runs cost far fewer requests than the first.
@@ -291,6 +300,8 @@ All routes are served under the `/api/v1` prefix.
 | `PATCH` | `/teams/:id` | admin | Update a team. |
 | `DELETE` | `/teams/:id` | admin | Delete a portal-managed team that owns no services. |
 | `GET` | `/import/repositories` | admin | GitHub repositories not in the catalogue yet, with suggested details. |
+| `POST` | `/import/repositories` | admin | Import up to 500 of them as services; reports each one's outcome. |
+| `POST` | `/import/repositories/ignore` | admin | Ignore repositories, or put them back on the list. |
 | `GET` | `/docs` | signed in | TechDocs index across services. |
 | `GET` | `/services/:id/docs` | signed in | Documents for one service. |
 | `GET` | `/services/:id/docs/:docId` | signed in | One document. |
