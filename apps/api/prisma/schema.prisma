@@ -53,6 +53,9 @@ model Service {
   createdAt        DateTime  @default(now()) @map("created_at")
   updatedAt        DateTime  @updatedAt @map("updated_at")
   deletedAt        DateTime? @map("deleted_at")
+  /// Set when the service was accepted from a repository candidate. It cannot be
+  /// worked out later: once accepted, it looks like any other portal service.
+  importedAt       DateTime? @map("imported_at")
 
   owner            Team?               @relation(fields: [ownerTeamId], references: [id])
   links            Link[]
@@ -178,8 +181,9 @@ model IntegrationConfig {
 }
 
 /// A GitHub repository that no service in the catalogue points at yet, with what
-/// the ingestor could work out about it. Written only by the ingestor; nothing here
-/// is in the catalogue until someone accepts it.
+/// the ingestor could work out about it. The ingestor writes every column except
+/// `ignoredAt`, which is the API's. Nothing here is in the catalogue until someone
+/// accepts it.
 model RepositoryCandidate {
   /// "owner/repo"
   repository         String    @id
@@ -193,10 +197,14 @@ model RepositoryCandidate {
   suggestedName      String    @map("suggested_name")
   /// From CODEOWNERS. Not a foreign key: the team may not exist in the portal yet.
   suggestedOwnerSlug String?   @map("suggested_owner_slug")
+  /// The other teams on the same CODEOWNERS line, in order.
+  otherOwnerSlugs    String[]  @default([]) @map("other_owner_slugs")
   /// When CODEOWNERS was last read; null until a read succeeds, so failures are retried.
   ownerCheckedAt     DateTime? @map("owner_checked_at")
   firstSeenAt        DateTime  @default(now()) @map("first_seen_at")
   lastSeenAt         DateTime  @map("last_seen_at")
+  /// When an admin said this is not a service; null while it is waiting.
+  ignoredAt          DateTime? @map("ignored_at")
 
   @@map("repository_candidates")
 }

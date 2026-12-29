@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ownerSlug,
+  ownerSlugs,
   planDiscovery,
   suggestId,
   suggestName,
@@ -71,6 +71,19 @@ describe('planDiscovery', () => {
     expect(result.removals).toEqual([]);
   });
 
+  it('remembers an ignored repository that GitHub stops listing', () => {
+    const result = plan({
+      listings: [listing('acme/search')],
+      stored: new Map([
+        ['acme/ignored', PUSHED],
+        ['acme/deleted', PUSHED],
+      ]),
+      ignored: new Set(['acme/ignored']),
+    });
+
+    expect(result.removals).toEqual(['acme/deleted']);
+  });
+
   it('keeps every candidate when GitHub lists nothing at all', () => {
     const result = plan({ stored: new Map([['acme/payments', PUSHED]]) });
 
@@ -103,31 +116,39 @@ describe('suggestions', () => {
     ['acme/payments-api', 'svc-payments-api', 'Payments API'],
     ['acme/Billing_Worker.v2', 'svc-billing-worker-v2', 'Billing Worker V2'],
     ['acme/svc-search', 'svc-search', 'Svc Search'],
+    ['acme/opentelemetry-js', 'svc-opentelemetry-js', 'OpenTelemetry JS'],
+    ['acme/.github', 'svc-github', 'GitHub'],
   ])('turns %s into %s and "%s"', (repository, id, name) => {
     expect(suggestId(repository)).toBe(id);
     expect(suggestName(repository)).toBe(name);
   });
 });
 
-describe('ownerSlug', () => {
-  const owner = (source: string) => ownerSlug(source, 'acme/payments');
+describe('ownerSlugs', () => {
+  const owners = (source: string) => ownerSlugs(source, 'acme/payments');
 
   it('takes the team on the catch-all line', () => {
-    expect(owner('# owners\n* @acme/platform # everyone\n/docs/ @acme/writers\n')).toBe('platform');
+    expect(owners('# owners\n* @acme/platform # everyone\n/docs/ @acme/writers\n')).toEqual([
+      'platform',
+    ]);
+  });
+
+  it('keeps every team on the line, in order and once each', () => {
+    expect(owners('* @acme/b @someone @acme/a @acme/B')).toEqual(['b', 'a']);
   });
 
   it('lets the last catch-all line win, even when it names no team', () => {
-    expect(owner('* @acme/old\n* @acme/new')).toBe('new');
-    expect(owner('* @acme/old\n* @someone')).toBeNull();
-    expect(owner('* @acme/old\n*')).toBeNull();
+    expect(owners('* @acme/old\n* @acme/new')).toEqual(['new']);
+    expect(owners('* @acme/old\n* @someone')).toEqual([]);
+    expect(owners('* @acme/old\n*')).toEqual([]);
   });
 
   it('skips individuals, e-mails and teams of other organisations', () => {
-    expect(owner('* @someone a@example.com @other/team @Acme/Core_Team')).toBe('core-team');
+    expect(owners('* @someone a@example.com @other/team @Acme/Core_Team')).toEqual(['core-team']);
   });
 
   it('does not guess from lines for part of the repository', () => {
-    expect(owner('/api/ @acme/platform\n*.ts @acme/web')).toBeNull();
-    expect(owner('')).toBeNull();
+    expect(owners('/api/ @acme/platform\n*.ts @acme/web')).toEqual([]);
+    expect(owners('')).toEqual([]);
   });
 });

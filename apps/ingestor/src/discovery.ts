@@ -23,6 +23,8 @@ export interface DiscoveryInput {
   unreadable: ReadonlySet<string>;
   /** Stored candidates, with when each one's CODEOWNERS was last read. */
   stored: ReadonlyMap<string, Date | null>;
+  /** Stored candidates an admin has ignored. */
+  ignored?: ReadonlySet<string>;
 }
 
 /** Decides which repositories to offer for import. Pure, like planCatalogSync. */
@@ -31,6 +33,7 @@ export function planDiscovery({
   catalogued,
   unreadable,
   stored,
+  ignored = new Set(),
 }: DiscoveryInput): DiscoveryPlan {
   // GitHub names are case-insensitive, and portal entries are typed by hand.
   const known = new Set(catalogued.map((repository) => repository.toLowerCase()));
@@ -57,7 +60,12 @@ export function planDiscovery({
 
   const offered = new Set(candidates.map(({ fields }) => fields.repository));
   const stale = [...stored.keys()].filter(
-    (repository) => !offered.has(repository) && !unreadable.has(repository),
+    (repository) =>
+      !offered.has(repository) &&
+      !unreadable.has(repository) &&
+      // The row is the only record of that decision. Dropping it would offer the
+      // repository again if it reappears, say after the token loses access for a run.
+      !ignored.has(repository),
   );
 
   // As with retirement: an empty organisation is far more likely a token that
@@ -89,17 +97,23 @@ export function suggestId(repository: string): string {
   return name.startsWith('svc-') ? name : `svc-${name}`;
 }
 
-const ACRONYMS = new Set(['api', 'cli', 'db', 'ml', 'sdk', 'ui']);
+/** Words whose usual spelling is not simply a capital first letter. */
+const SPELLINGS = new Map(
+  [
+    ...['AI', 'API', 'AWS', 'CI', 'CLI', 'CSS', 'DB', 'DNS', 'GCP', 'HTML', 'HTTP', 'IO', 'JS'],
+    ...['JSON', 'JWT', 'LLM', 'MCP', 'ML', 'PDF', 'PHP', 'SDK', 'SMS', 'SQL', 'SSO', 'UI', 'URL'],
+    ...['UX', 'VPN', 'XML', 'eBPF', 'gRPC', 'iOS', 'GitHub', 'GitLab', 'GraphQL', 'JavaScript'],
+    ...['MySQL', 'NodeJS', 'OAuth', 'OpenAPI', 'OpenTelemetry', 'PostgreSQL', 'TypeScript'],
+  ].map((spelling) => [spelling.toLowerCase(), spelling]),
+);
 
 export function suggestName(repository: string): string {
   const name = repositoryName(repository);
   const words = name.split(/[-_.]+/).filter(Boolean);
   if (words.length === 0) return name;
   return words
-    .map((word) =>
-      ACRONYMS.has(word.toLowerCase())
-        ? word.toUpperCase()
-        : word.charAt(0).toUpperCase() + word.slice(1),
+    .map(
+      (word) => SPELLINGS.get(word.toLowerCase()) ?? word.charAt(0).toUpperCase() + word.slice(1),
     )
     .join(' ');
 }
@@ -107,14 +121,14 @@ export function suggestName(repository: string): string {
 const WHOLE_REPOSITORY = new Set(['*', '**', '/**']);
 
 /**
- * The team that owns the whole repository according to CODEOWNERS, as a portal
- * team ID, or null when no single answer can be read from it.
+ * The teams that own the whole repository according to CODEOWNERS, as portal
+ * team IDs in the order they are written; empty when it names none.
  *
  * Only catch-all lines count, since a line for one folder says nothing about
  * who runs the service. The last one wins, as it does on GitHub, even when it
  * names only individuals: an earlier team has then been overridden.
  */
-export function ownerSlug(codeowners: string, repository: string): string | null {
+export function ownerSlugs(codeowners: string, repository: string): string[] {
   const org = repository.slice(0, repository.indexOf('/')).toLowerCase();
   let owners: string[] = [];
 
@@ -126,9 +140,9 @@ export function ownerSlug(codeowners: string, repository: string): string | null
     if (WHOLE_REPOSITORY.has(pattern)) owners = rest;
   }
 
-  for (const owner of owners) {
+  const slugs = owners.flatMap((owner) => {
     const team = /^@([^/]+)\/(.+)$/.exec(owner);
-    if (team && team[1].toLowerCase() === org) return slug(team[2]) || null;
-  }
-  return null;
+    return team && team[1].toLowerCase() === org ? [slug(team[2])] : [];
+  });
+  return [...new Set(slugs.filter(Boolean))];
 }

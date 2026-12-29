@@ -4,7 +4,7 @@ import type { ManagementSource } from '@daleelex/shared';
 import { GitHubDocsClient } from './githubDocs.js';
 import { GitHubCatalogClient, type RepositoryListing } from './githubCatalog.js';
 import { planCatalogSync } from './catalogSync.js';
-import { ownerSlug, planDiscovery } from './discovery.js';
+import { ownerSlugs, planDiscovery } from './discovery.js';
 import { GitHubRepositoryClient } from './githubRepositories.js';
 import { checks } from './checks/index.js';
 import { isDemoRepository } from './checks/repository.js';
@@ -281,7 +281,9 @@ async function syncCandidates(
       where: { deletedAt: null, repository: { not: null } },
       select: { repository: true },
     }),
-    client.repositoryCandidate.findMany({ select: { repository: true, ownerCheckedAt: true } }),
+    client.repositoryCandidate.findMany({
+      select: { repository: true, ownerCheckedAt: true, ignoredAt: true },
+    }),
   ]);
 
   const plan = planDiscovery({
@@ -289,6 +291,7 @@ async function syncCandidates(
     catalogued: [...scan.registered, ...services.map((service) => service.repository!)],
     unreadable: scan.unreadable,
     stored: new Map(stored.map((row) => [row.repository, row.ownerCheckedAt])),
+    ignored: new Set(stored.filter((row) => row.ignoredAt).map((row) => row.repository)),
   });
 
   let failed = 0;
@@ -297,8 +300,10 @@ async function syncCandidates(
     if (readOwner) {
       try {
         const source = await github.fetchCodeowners(fields.repository);
+        const [first, ...others] = source === null ? [] : ownerSlugs(source, fields.repository);
         owner = {
-          suggestedOwnerSlug: source === null ? null : ownerSlug(source, fields.repository),
+          suggestedOwnerSlug: first ?? null,
+          otherOwnerSlugs: others,
           // The start of the run, not now: a push that lands while we read must
           // still look newer than this check.
           ownerCheckedAt: scan.startedAt,
