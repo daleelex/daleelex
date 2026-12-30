@@ -194,6 +194,66 @@ describe('planCatalogSync', () => {
   });
 });
 
+describe('planCatalogSync handover', () => {
+  const portal = new Map<string, ManagementSource>([['svc-one-001', 'portal']]);
+
+  function planWith(files: ReturnType<typeof file>[], repository: string | null = 'acme/one') {
+    return planCatalogSync({
+      files,
+      knownTeamIds: teams,
+      existing: portal,
+      imported: new Map([['svc-one-001', repository]]),
+    });
+  }
+
+  it('hands an imported service to the repository it was imported from', () => {
+    const plan = planWith([file('acme/one', { name: 'From the file' })]);
+
+    expect(plan.skipped).toEqual([]);
+    expect(plan.upserts).toHaveLength(1);
+    expect(plan.upserts[0]).toMatchObject({ handover: true, service: { name: 'From the file' } });
+  });
+
+  it('matches the repository whatever its letter case', () => {
+    expect(planWith([file('acme/one')], 'Acme/One').upserts[0].handover).toBe(true);
+  });
+
+  it('refuses another repository, and still accepts the right one after it', () => {
+    const plan = planWith([file('acme/copy'), file('acme/one')]);
+
+    expect(plan.upserts.map((record) => record.service.repository)).toEqual(['acme/one']);
+    expect(plan.skipped).toEqual([
+      {
+        repository: 'acme/copy',
+        reasons: [
+          'Service "svc-one-001" was imported from acme/one; only a file in that repository can take it over.',
+        ],
+      },
+    ]);
+  });
+
+  it('refuses when the imported service no longer names a repository', () => {
+    const plan = planWith([file('acme/one')], null);
+
+    expect(plan.upserts).toEqual([]);
+    expect(plan.skipped).toHaveLength(1);
+  });
+
+  it('keeps the imported service, and warns, when the file declares another id', () => {
+    const plan = planWith([file('acme/one', { id: 'svc-other-002' })]);
+
+    expect(plan.upserts[0]).toMatchObject({ handover: false, service: { id: 'svc-other-002' } });
+    expect(warningsFor(plan, 'acme/one')[0]).toContain('was imported as "svc-one-001"');
+  });
+
+  it('does not hand over a file that is not valid', () => {
+    const plan = planWith([file('acme/one', { type: 'nonsense' })]);
+
+    expect(plan.upserts).toEqual([]);
+    expect(plan.skipped).toHaveLength(1);
+  });
+});
+
 describe('planCatalogSync retirement', () => {
   const tracked = new Map<string, ManagementSource>([
     ['svc-one-001', 'repository'],

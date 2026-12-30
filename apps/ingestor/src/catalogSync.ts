@@ -13,6 +13,8 @@ export interface ServiceRecord {
   links: ParsedLink[];
   /** Upstream ids that exist in the catalogue; unresolved ones are warned about. */
   dependencies: string[];
+  /** The service is managed in the portal until this write hands it to the repository. */
+  handover: boolean;
 }
 
 export interface SkippedRepository {
@@ -43,6 +45,12 @@ export interface PlanInput {
   /** How each existing service is managed, so ingestion cannot hijack a portal entry. */
   existing: ReadonlyMap<string, ManagementSource>;
   /**
+   * Live portal-managed services that were imported from GitHub, by id, with
+   * the repository each points at. Only these can be handed over to their
+   * repository; leaving it out hands over nothing.
+   */
+  imported?: ReadonlyMap<string, string | null>;
+  /**
    * Live repository-managed services, by id, with the repository each was last
    * read from. Only these can be retired; leaving it out retires nothing.
    */
@@ -61,6 +69,7 @@ export function planCatalogSync({
   files,
   knownTeamIds,
   existing,
+  imported = new Map(),
   retirable = new Map(),
   unreadable = new Set(),
 }: PlanInput): SyncPlan {
@@ -69,6 +78,9 @@ export function planCatalogSync({
   const messagesByRepository = new Map<string, string[]>();
   const claimedBy = new Map<string, string>();
   const declared = new Map<string, { repository: string; ids: string[] }>();
+  const importedFrom = new Map(
+    [...imported].map(([id, repository]) => [repository?.toLowerCase(), id]),
+  );
 
   for (const file of [...files].sort((a, b) => a.repository.localeCompare(b.repository))) {
     const parsed = parseCatalogInfo(file.source, file.repository);
@@ -97,15 +109,29 @@ export function planCatalogSync({
       continue;
     }
 
-    if (existing.get(service.id) === 'portal') {
+    // Importing a repository and later adding the file to that same repository
+    // is one team finishing one registration. Any other claim on a portal
+    // service could be a copied file or a reused id, so it is refused.
+    const importedRepository = imported.get(service.id);
+    const handover = importedRepository?.toLowerCase() === file.repository.toLowerCase();
+    if (existing.get(service.id) === 'portal' && !handover) {
       skipped.push({
         repository: file.repository,
         reasons: [
-          `Service "${service.id}" is managed in the portal; remove it there before ingesting it from a repository.`,
+          importedRepository
+            ? `Service "${service.id}" was imported from ${importedRepository}; only a file in that repository can take it over.`
+            : `Service "${service.id}" is managed in the portal, or was before it was deleted there; use a different id in this file.`,
         ],
       });
       remember();
       continue;
+    }
+
+    const importedId = importedFrom.get(file.repository.toLowerCase());
+    if (importedId && importedId !== service.id) {
+      messages.push(
+        `This repository was imported as "${importedId}", but the file declares "${service.id}", so both are in the catalogue. Use "${importedId}" to take over the imported service.`,
+      );
     }
 
     const { ownerRef, links, dependencies, ...fields } = service;
@@ -124,6 +150,7 @@ export function planCatalogSync({
       service: { ...fields, ownerTeamId, sourceSha: file.sourceSha },
       links,
       dependencies: [],
+      handover,
     });
     remember();
   }
