@@ -38,6 +38,11 @@ export interface Service {
   createdAt: string;
   updatedAt: string;
   managementSource: ManagementSource;
+  /**
+   * When it was imported from GitHub; null for any other service. An imported
+   * service that is still portal-managed can be handed to its repository.
+   */
+  importedAt: string | null;
 }
 
 export interface ServiceListResponse {

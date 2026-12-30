@@ -35,6 +35,7 @@ function service(overrides: Partial<Service> = {}): Service {
     createdAt: '',
     updatedAt: '',
     managementSource: 'repository',
+    importedAt: null,
     ...overrides,
   };
 }
