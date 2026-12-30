@@ -151,14 +151,16 @@ export function ServicesPage() {
             Import<span className="import-link-source"> from GitHub</span>
           </Link>
         )}
-        <button
-          className="register-btn"
-          aria-label="Register service"
-          onClick={() => setRegistering(true)}
-        >
-          <PlusIcon />
-          <span className="register-label">Register service</span>
-        </button>
+        {isAdmin && (
+          <button
+            className="register-btn"
+            aria-label="Register service"
+            onClick={() => setRegistering(true)}
+          >
+            <PlusIcon />
+            <span className="register-label">Register service</span>
+          </button>
+        )}
       </TopBarActions>
 
       <header className="catalog-head">
@@ -284,6 +286,18 @@ export function ServicesPage() {
                 ? 'No services registered yet.'
                 : 'No services match these filters.'}
             </strong>
+            {services.length === 0 &&
+              (isAdmin ? (
+                <span>
+                  <Link to="/import">Import repositories from GitHub</Link>, or register a service
+                  by hand.
+                </span>
+              ) : (
+                <span>
+                  An administrator can add the first ones.{' '}
+                  <Link to="/settings">How to get access</Link>
+                </span>
+              ))}
             {services.length > 0 && (
               <>
                 <span>Try widening your search or clearing the active filters.</span>

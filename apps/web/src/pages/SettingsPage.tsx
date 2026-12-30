@@ -5,6 +5,7 @@ import type { JenkinsTestResponse, LokiConfigResponse, LokiTestResponse } from '
 import { api } from '../api';
 import { useWithToken } from '../lib/useWithToken';
 import { useTheme } from '../lib/theme';
+import { AdminAccess } from '../components/AdminAccess';
 import './SettingsPage.css';
 
 const NAV_GROUPS = [
@@ -109,6 +110,7 @@ function ProfileSection() {
           </div>
         </div>
       )}
+      <AdminAccess />
     </section>
   );
 }
@@ -256,7 +258,9 @@ function JenkinsSection() {
       </div>
 
       {!isAdmin ? (
-        <div className="settings-loading">Only administrators can configure Jenkins.</div>
+        <div className="settings-loading">
+          Only administrators can configure Jenkins. Profile shows how to get access.
+        </div>
       ) : (
         <div className="settings-form">
           <div className="form-row">
@@ -411,7 +415,9 @@ function LokiSection() {
       ) : (
         <>
           <LokiHead />
-          <div className="settings-loading">Only administrators can configure the log backend.</div>
+          <div className="settings-loading">
+            Only administrators can configure the log backend. Profile shows how to get access.
+          </div>
         </>
       )}
     </section>
