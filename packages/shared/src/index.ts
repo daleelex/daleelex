@@ -399,8 +399,13 @@ export interface RepositoryCandidate {
   pushedAt: string | null;
   suggestedId: string;
   suggestedName: string;
-  /** From CODEOWNERS. `teamName` is null when the portal has no team with that ID yet. */
-  suggestedOwner: { teamId: string; teamName: string | null } | null;
+  /**
+   * From CODEOWNERS, likeliest first. `teamName` is null when the portal has no
+   * team with that ID yet.
+   */
+  suggestedOwners: { teamId: string; teamName: string | null }[];
+  /** An admin has said this is not a service. */
+  ignored: boolean;
 }
 
 export interface RepositoryCandidateListResponse {
@@ -408,4 +413,44 @@ export interface RepositoryCandidateListResponse {
   total: number;
   /** When the ingestor last saw any of these; null when there are none. */
   scannedAt: string | null;
+}
+
+/** One repository to turn into a service. Everything else comes from the stored candidate. */
+export interface ImportRepositoryItem {
+  repository: string;
+  id: string;
+  name: string;
+  type: ServiceType;
+  tier: ServiceTier;
+  lifecycle: ServiceLifecycle;
+  ownerTeamId: string | null;
+  /** Creates the owner team under this name if the portal does not have it yet. */
+  newTeamName?: string;
+}
+
+export interface ImportRepositoriesRequest {
+  items: ImportRepositoryItem[];
+}
+
+export type ImportFailureCode =
+  | 'candidate_not_found'
+  | 'repository_already_registered'
+  | 'service_id_conflict'
+  | 'team_not_found'
+  | 'import_failed';
+
+/** Repositories are imported independently, so one response can hold both outcomes. */
+export interface ImportRepositoriesResponse {
+  imported: { repository: string; serviceId: string }[];
+  failed: { repository: string; code: ImportFailureCode; message: string }[];
+}
+
+export interface IgnoreRepositoriesRequest {
+  repositories: string[];
+  /** False puts them back on the waiting list. */
+  ignored: boolean;
+}
+
+export interface IgnoreRepositoriesResponse {
+  updated: number;
 }
