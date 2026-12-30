@@ -4,6 +4,8 @@ import { useAuth } from '@clerk/react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api';
 import { useWithToken } from '../lib/useWithToken';
+import { isSetupError } from '../lib/setup';
+import { SetupPage } from '../pages/SetupPage';
 import { TopBarSlotProvider } from '../lib/topbar';
 import { TopBar } from './TopBar';
 import { CommandPalette } from './CommandPalette';
@@ -79,6 +81,9 @@ export function Layout() {
   const statsQuery = useQuery({
     queryKey: ['stats'],
     queryFn: () => withToken(api.stats),
+    // Asking again will not fix a setting. One more try covers a token that
+    // expired on the way.
+    retry: (count, error) => count < (isSetupError(error) ? 1 : 3),
   });
 
   const navCounts: Record<'services' | 'teams' | 'docs', number | null> = {
@@ -93,6 +98,13 @@ export function Layout() {
       localStorage.setItem('daleelex-sidebar-open', String(next));
       return next;
     });
+  }
+
+  // Only before anything has loaded: a session refused later is not a setup problem.
+  if (!statsQuery.data && isSetupError(statsQuery.error)) {
+    return (
+      <SetupPage webKey="set" sessionRejected={statsQuery.error.code === 'invalid_session_token'} />
+    );
   }
 
   const sidebarClass = `sidebar${expanded ? '' : ' rail'}${mobileOpen ? ' mobile-open' : ''}`;
