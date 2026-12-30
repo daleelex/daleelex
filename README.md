@@ -62,6 +62,8 @@ The web app doesn't import Prisma. The API doesn't know about GitHub. The ingest
 
 ## Quick start
 
+This runs the apps on your machine, with only the database in Docker. To run everything in containers instead, follow [Docker → Local development](#local-development).
+
 ### 1. Install and start the database
 
 ```bash
@@ -196,7 +198,7 @@ daleelex/
 │   └── shared/                  TypeScript types shared across apps (@daleelex/shared)
 ├── docs/CICD.md                 pipeline reference
 ├── scripts/deploy-remote.sh     what runs on the production VM
-├── docker-compose.yml           Postgres + Jenkins for local dev
+├── docker-compose.yml           the containers; dev and prod each add an overlay
 ├── ecosystem.config.cjs         pm2 process definitions for production
 ├── ARCHITECTURE.md
 └── README.md
@@ -461,13 +463,35 @@ All three apps ship as container images. This runs alongside the pm2 deploy rath
 
 ### Local development
 
+Only Docker is needed, not Node.js or pnpm.
+
+1. Create the settings file:
+
+   ```bash
+   cp .env.docker.example .env
+   ```
+
+2. Put both Clerk keys in that `.env`. [Connect sign-in](#3-connect-sign-in) shows where to get them. Under Compose they go in this one file; the API does not read them from `apps/api/.env`.
+
+3. Start everything. The first build can take a few minutes:
+
+   ```bash
+   docker compose up -d --build
+   ```
+
+4. Open http://localhost:5173, create your account and [make yourself an administrator](#6-make-yourself-an-administrator).
+
+The API container creates the tables, and applies any new migrations, each time it starts. To add sample data:
+
 ```bash
-docker compose up -d --build
+docker compose exec api pnpm --filter @daleelex/api prisma db seed
 ```
+
+After changing `.env`, run `docker compose up -d` again. If something does not come up, `docker compose logs api` usually says why. `docker compose down` stops everything and keeps the data; adding `-v` deletes the data too.
 
 Source is bind-mounted and the watchers run inside the containers, so editing a file on the host reloads the service: `tsx watch` for the API, Vite HMR for the web app. The web app is on http://localhost:5173, the API on http://localhost:3000, Postgres on 5432.
 
-The ingestor is a one-shot job rather than a service, so it sits behind a Compose profile and is not started by `up`:
+The ingestor is a one-shot job rather than a service, so it sits behind a Compose profile and is not started by `up`. Set `GITHUB_TOKEN` and `GITHUB_ORG` in `.env`, then:
 
 ```bash
 docker compose build ingestor && docker compose run --rm ingestor
@@ -475,7 +499,7 @@ docker compose build ingestor && docker compose run --rm ingestor
 
 The explicit build matters: `up --build` skips services in inactive profiles, so without it `run` silently reuses the previous image.
 
-Each service masks its `node_modules` with an anonymous volume, so the host's macOS build never shadows the container's Linux one. Those volumes survive `--build`, which means after changing dependencies or regenerating the Prisma client you need `docker compose up -d --build -V` (`-V` renews them). The symptom of forgetting is a module that is definitely installed being reported missing.
+Each service masks its `node_modules` with an anonymous volume, so the host's macOS build never shadows the container's Linux one. Those volumes survive `--build`, which means after changing dependencies you need `docker compose up -d --build -V` (`-V` renews them). The symptom of forgetting is a module that is definitely installed being reported missing.
 
 ### Production
 
@@ -489,7 +513,7 @@ Naming both files is required, not stylistic: Compose auto-loads `docker-compose
 
 Only the web container publishes a port, bound to `127.0.0.1:8080`, and Caddy stays on the host proxying into it. The API and Postgres have no host port at all; nginx inside the web container reaches the API over the Compose network.
 
-Migrations are never run automatically on container start — a bad migration would otherwise take the service down on every restart with no review step:
+In production, migrations are never run automatically on container start — a bad migration would otherwise take the service down on every restart with no review step:
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.prod.yml \
@@ -526,6 +550,10 @@ Full details, including secret setup and rollback, are in [docs/CICD.md](docs/CI
 ## Troubleshooting
 
 **`pnpm dev` starts but the web app can't reach the API.** Confirm the API is listening on 3000 (`curl http://localhost:3000/api/v1/health`) and that `CORS_ORIGIN` in `apps/api/.env` is empty or set to `http://localhost:5173`.
+
+**An edit does not reload inside Docker.** With Colima on macOS, a file that is replaced rather than saved in place, as `sed -i` and `git checkout` do, may not be noticed. Save it again, or run `docker compose restart api`.
+
+**The API container keeps failing on a migration.** `docker compose logs api` names it. If the local data does not matter, `docker compose down -v` followed by `docker compose up -d` starts again from an empty database.
 
 **`Can't reach database server at localhost:5432`.** Either `pnpm db:up` hasn't run, or another Postgres is already bound to 5432 and shadowing the container. Check with `lsof -i :5432`.
 
