@@ -75,11 +75,13 @@ export function SetupPage({ webKey, sessionRejected = false }: Props) {
           </li>
           <li>
             Copy both keys from its <strong>API keys</strong> page into the files above. Keep the
-            secret key out of <code>apps/web</code>: everything there is sent to the browser.
+            secret key out of <code>apps/web</code>: everything there is sent to the browser. With
+            Docker Compose, put both in <code>.env</code> at the top of the repository instead.
           </li>
           <li>
-            Stop <code>pnpm dev</code>, start it again, then reload this page. A built web app has
-            to be rebuilt, because the publishable key is part of the build.
+            Restart <code>pnpm dev</code>, or run <code>docker compose up -d</code> again, then
+            reload this page. A built web app has to be rebuilt, because the publishable key is part
+            of the build.
           </li>
         </ol>
 

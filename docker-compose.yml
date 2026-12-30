@@ -39,7 +39,9 @@ services:
       DATABASE_URL: postgresql://daleelex:daleelex@postgres:5432/daleelex
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
       # Optional at boot: the affected features report a clear error instead of the
-      # process refusing to start. See .env.docker.example.
+      # process refusing to start. These come from the root .env only: an empty value
+      # here still counts as set, so apps/api/.env cannot fill it in. See
+      # .env.docker.example.
       CLERK_SECRET_KEY: ${CLERK_SECRET_KEY:-}
       DALEELEX_ENCRYPTION_KEY: ${DALEELEX_ENCRYPTION_KEY:-}
       DALEELEX_ADMIN_API_TOKEN: ${DALEELEX_ADMIN_API_TOKEN:-}
@@ -48,6 +50,11 @@ services:
       JENKINS_API_TOKEN: ${JENKINS_API_TOKEN:-}
       LOKI_URL: ${LOKI_URL:-}
       LOKI_SERVICE_LABEL: ${LOKI_SERVICE_LABEL:-}
+      ASSISTANT_BASE_URL: ${ASSISTANT_BASE_URL:-}
+      ASSISTANT_MODEL: ${ASSISTANT_MODEL:-}
+      ASSISTANT_TIMEOUT_MS: ${ASSISTANT_TIMEOUT_MS:-}
+      ASSISTANT_MAX_CONTEXT_CHARS: ${ASSISTANT_MAX_CONTEXT_CHARS:-}
+      ASSISTANT_MAX_CONCURRENCY: ${ASSISTANT_MAX_CONCURRENCY:-}
     # There is no curl or wget in the runtime image, and adding a package purely to
     # poll one URL is not worth the layer — Node 20 has fetch built in.
     healthcheck:
