@@ -242,7 +242,9 @@ Behaviour worth knowing before you point it at a real organisation:
 
 - A file that fails validation is reported and skipped; the rest of the run continues.
 - An `owner` that doesn't match a team imports the service **unowned**, with a warning, rather than dropping it.
-- A service id already managed in the portal is **not** taken over — remove it there first.
+- A service id already managed in the portal is **not** taken over, even after the service is deleted
+  there; the file needs a different id. The one exception is a service
+  [imported from that same repository](#handing-an-imported-service-to-its-repository).
 - If two repositories claim the same id, the first alphabetically wins and the other is reported.
 - Links and dependencies are replaced wholesale on each run — neither has a stable identity in the
   file, so they are not diffed.
@@ -268,13 +270,24 @@ the ones that are not services.
 - Repositories are imported independently. One that fails, say because its ID is taken, stays on the
   list with the reason and does not hold up the others.
 - Ignored repositories stay ignored across runs until someone puts them back.
-- Adding a `catalog-info.yaml` to an imported repository does not hand the service over yet: it is
-  still managed in the portal, so ingestion reports the file and skips it.
-
 - Archived repositories are left out, and forks are hidden until you ask for them.
 - CODEOWNERS is only read again after a push, so later runs cost far fewer requests than the first.
 - A repository leaves the list once it is in the catalogue, archived or deleted. A run in which
   GitHub lists no repositories at all removes nothing.
+
+### Handing an imported service to its repository
+
+An imported service starts out managed in the portal. Its details panel offers **Create file on
+GitHub**, which opens GitHub's new-file page with a `catalog-info.yaml` already describing the
+service. Once that file is on the default branch, the next run makes the service
+repository-managed, and from then on it is edited there.
+
+- The service is only handed over if it was imported, and the file has the same id and sits in the
+  repository the service points at. Services created by hand in the portal are never taken over.
+- The file replaces the service's details, including anything changed in the portal after the file
+  was generated. Scorecard history and documents are kept.
+- A file with a different id adds a second service, and the run warns about it.
+- From then on the usual rules apply: removing the file retires the service.
 
 DaleelEx registers itself: see [catalog-info.yaml](./catalog-info.yaml) at the repository root.
 

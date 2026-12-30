@@ -96,6 +96,13 @@ decision survives every scan. Importing takes a lock on the candidate row, becau
 schema stops two services naming the same repository. `services.imported_at` records which services
 came from here, since afterwards they look like any other portal-managed one.
 
+That matters for the one case where ingestion may take over a portal-managed service: it was
+imported, and a `catalog-info.yaml` with its id appears in the repository it points at. Any other
+claim on a portal service could be a copied file or a reused id, so it is refused. The write repeats
+those conditions, so a service deleted or pointed at another repository during a run is left alone.
+The web app only builds a link to GitHub's new-file page; a person commits the file,
+and DaleelEx never needs write access to a repository.
+
 ## Scorecard model
 
 Scorecards tell a team whether their service meets the bar for production. Each check implements:
