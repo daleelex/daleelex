@@ -189,9 +189,14 @@ export function ImportPage() {
       {isLoading && <p className="import-empty">Loading repositories…</p>}
       {error && (
         <p className="import-empty" role="alert">
-          {error instanceof ApiError && error.status === 403
-            ? 'Only administrators can see the repositories waiting to be imported.'
-            : 'The repositories could not be loaded. Try again in a moment.'}
+          {error instanceof ApiError && error.status === 403 ? (
+            <>
+              Only administrators can see the repositories waiting to be imported.{' '}
+              <Link to="/settings">How to get access</Link>
+            </>
+          ) : (
+            'The repositories could not be loaded. Try again in a moment.'
+          )}
         </p>
       )}
       <p className="import-notice" role="status">

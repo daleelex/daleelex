@@ -58,9 +58,11 @@ The web app doesn't import Prisma. The API doesn't know about GitHub. The ingest
 - **Node.js 20+** — check with `node -v`
 - **pnpm 9+** — `corepack enable` installs the exact pinned version from `package.json`'s `packageManager` field
 - **Docker** — for local Postgres (and optionally Jenkins)
-- A **Clerk** account if you want sign-in to work locally (the catalogue itself is readable without it)
+- A **Clerk** account — the free plan is enough. DaleelEx shows nothing until sign-in is set up
 
 ## Quick start
+
+### 1. Install and start the database
 
 ```bash
 pnpm install
@@ -70,33 +72,63 @@ pnpm install
 pnpm db:up
 ```
 
-Create local env files from the examples:
+### 2. Create the settings files
 
 ```bash
 cp apps/api/.env.example apps/api/.env && cp apps/web/.env.example apps/web/.env && cp apps/ingestor/.env.example apps/ingestor/.env
 ```
 
-Apply migrations and seed sample data:
+### 3. Connect sign-in
+
+Nothing loads without this step, including the catalogue.
+
+1. In the [Clerk dashboard](https://dashboard.clerk.com), create an application. Its **development** instance is the one that works on localhost.
+2. Open its **API keys** page and copy both keys. They must come from the same application.
+
+| Key | Goes in |
+|-----|---------|
+| Publishable key, `pk_test_…` | `VITE_CLERK_PUBLISHABLE_KEY` in `apps/web/.env` |
+| Secret key, `sk_test_…` | `CLERK_SECRET_KEY` in `apps/api/.env` |
+
+Anyone who can sign up to that Clerk application can read the whole catalogue. Before real users or real data go in, restrict who can sign up in Clerk's settings.
+
+### 4. Create the tables
 
 ```bash
-pnpm db:migrate && pnpm db:seed
+pnpm db:migrate
 ```
 
-For a fuller catalogue (30 teams, 250 services, docs, made-up people and scorecard history), also run `pnpm db:seed:demo`. It only adds rows that are missing, so re-running it keeps your edits. Add `--preview` to see what it would do, or `--remove` to take the sample data away again. It refuses to change a non-local database unless you pass `--allow-remote`; for production, use the [Demo data workflow](docs/CICD.md#9-demo-data-in-production).
+To look around with sample data first, also run `pnpm db:seed`. Skip it if you are going straight to your own repositories.
 
-Start everything:
+For a fuller catalogue (30 teams, 250 services, docs, made-up people and scorecard history), run `pnpm db:seed:demo`. It only adds rows that are missing, so re-running it keeps your edits. Add `--preview` to see what it would do, or `--remove` to take the sample data away again. It refuses to change a non-local database unless you pass `--allow-remote`; for production, use the [Demo data workflow](docs/CICD.md#9-demo-data-in-production).
+
+### 5. Start it and sign in
 
 ```bash
 pnpm dev
 ```
 
-The web app runs at http://localhost:5173 and the API at http://localhost:3000. The Vite dev server proxies `/api` through to the API, so the browser only ever talks to one origin — the same shape Caddy serves in production.
+Open http://localhost:5173 and create your account. If a key is missing or wrong, the page says which one; restart `pnpm dev` after changing it.
 
-Verify the API is up:
+The API runs at http://localhost:3000. The Vite dev server proxies `/api` through to it, so the browser only ever talks to one origin — the same shape Caddy serves in production.
+
+### 6. Make yourself an administrator
+
+Administrators can import, edit and delete services and teams. Nobody is one until you say so:
+
+1. In DaleelEx, open **Settings → Profile** and copy your user ID.
+2. In the Clerk dashboard, find that user under **Users** and set their public metadata to `{ "role": "admin" }`.
+3. Reload DaleelEx.
+
+### 7. Bring in your own services
+
+Set `GITHUB_TOKEN` and `GITHUB_ORG` in `apps/ingestor/.env`, then scan the organisation:
 
 ```bash
-curl -s http://localhost:3000/api/v1/health
+pnpm docs:sync
 ```
+
+Repositories with a `catalog-info.yaml` appear in the catalogue. The rest wait under **Catalog → Import from GitHub**, where an administrator can import them.
 
 ## Environment variables
 
@@ -108,10 +140,13 @@ Each app loads a plain `.env` from its own directory (`apps/api/src/env.ts` does
 |----------|----------|---------|
 | `DATABASE_URL` | yes | Postgres connection string. The example matches `docker-compose.yml`. |
 | `CLERK_SECRET_KEY` | yes, to load any data | Verifies session tokens and resolves the caller's admin role. Without it, every endpoint that needs a sign-in, including the catalogue reads, returns `503 clerk_auth_not_configured` rather than pretending the session is bad. |
+| `DALEELEX_ENCRYPTION_KEY` | to save a Jenkins token | 64 hex characters, used to encrypt the token saved in Settings. Generate one with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. If it changes, the token has to be entered again. |
 | `CORS_ORIGIN` | no | Allowed browser origin. Defaults to `http://localhost:5173`. Production sets the real site origin. |
 | `JENKINS_BASE_URL` | no | Jenkins instance for the health integration. |
 | `JENKINS_USERNAME` | no | Jenkins user for API calls. |
 | `JENKINS_API_TOKEN` | no | Jenkins API token (not the account password). |
+| `LOKI_URL` | no | Loki base URL for the Logs tab. A Loki saved in Settings wins; with neither, the tab shows sample lines. |
+| `LOKI_SERVICE_LABEL` | no | Stream label holding the service ID. Defaults to `service_id`. |
 | `ASSISTANT_BASE_URL` | for the assistant | Ollama-compatible model endpoint, e.g. `http://10.0.0.5:11434`. Keep it private: only the API calls it. Unset → the assistant answers `503 assistant_not_configured`. |
 | `ASSISTANT_MODEL` | for the assistant | Model name the endpoint serves, e.g. a small instruct model. |
 | `ASSISTANT_TIMEOUT_MS` | no | How long to wait for an answer. Defaults to `60000`. |
@@ -351,9 +386,9 @@ Sign-in is [Clerk](https://clerk.com). The web app holds the session; the API ve
 
 Three levels:
 
-- **Public** — reading the catalogue, teams, stats, and docs.
-- **Signed in** (`requireClerkUser`) — `/me`, service logs, doc upload and edit. Missing token → `401 missing_session_token`; bad token → `401 invalid_session_token`.
-- **Admin** (`requireClerkAdmin`) — creating, updating, and deleting services and teams. An admin is a Clerk user whose `publicMetadata.role` is `"admin"`; set that on your own user in the Clerk dashboard to make catalogue edits locally. Non-admin → `403 admin_forbidden`.
+- **Public** — `/health` only.
+- **Signed in** (`requireClerkUser`) — reading the catalogue, teams, stats, scorecards and docs, plus `/me`, service logs, doc upload and edit. Missing token → `401 missing_session_token`; bad token → `401 invalid_session_token`.
+- **Admin** (`requireClerkAdmin`) — creating, updating, and deleting services and teams. An admin is a Clerk user whose `publicMetadata.role` is `"admin"`; [Make yourself an administrator](#6-make-yourself-an-administrator) shows how to set it. Non-admin → `403 admin_forbidden`.
 
 Misconfiguration is reported as a server problem, not a user problem: with no `CLERK_SECRET_KEY`, guarded routes return `503 clerk_auth_not_configured` instead of telling a perfectly valid user their session expired.
 
@@ -498,7 +533,9 @@ Full details, including secret setup and rollback, are in [docs/CICD.md](docs/CI
 
 **`Cannot find module '.prisma/client/default'` after a build.** Same cause in a deployed artifact — `pnpm deploy` builds an independent `node_modules` tree, so the client has to be generated inside it.
 
-**The app throws on boot about a missing Clerk key.** `VITE_CLERK_PUBLISHABLE_KEY` must be present at *build* time for the web app; `CLERK_SECRET_KEY` at *run* time for the API.
+**The app shows "Set up sign-in" instead of the catalogue.** A Clerk key is missing or wrong; the page says which. `VITE_CLERK_PUBLISHABLE_KEY` must be present at *build* time for the web app; `CLERK_SECRET_KEY` at *run* time for the API.
+
+**"Sign-in could not be verified".** The API has a Clerk key but rejects your session. Usually the secret key is wrong, the two keys come from different Clerk applications, or one is a development key and the other a production one.
 
 **A migration fails on a dirty local database.** `pnpm --filter @daleelex/api exec prisma migrate reset` drops, re-migrates, and re-seeds. Never run reset against anything but a local database.
 

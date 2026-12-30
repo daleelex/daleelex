@@ -55,7 +55,7 @@ cp apps/api/.env.example apps/api/.env && cp apps/web/.env.example apps/web/.env
 pnpm db:migrate && pnpm db:seed && pnpm dev
 ```
 
-You need Node.js 20+, pnpm 9+, and Docker. Sign-in needs a Clerk account, but browsing the catalogue locally doesn't — you only need Clerk keys to work on authenticated or admin features.
+You need Node.js 20+, pnpm 9+, and Docker. You also need a free Clerk account: nothing loads, including the catalogue, until both Clerk keys are in place. The README's quick start shows where they go.
 
 Before you push, the same three commands CI runs:
 
