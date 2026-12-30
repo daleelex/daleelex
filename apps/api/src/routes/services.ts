@@ -41,6 +41,7 @@ function toServiceShape(row: Awaited<ReturnType<typeof prisma.service.findFirstO
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     managementSource: row.managementSource as 'portal' | 'repository',
+    importedAt: row.importedAt?.toISOString() ?? null,
   };
 }
 

@@ -22,6 +22,7 @@ function service(id: string, dependencies: string[] = []): Service {
     createdAt: '',
     updatedAt: '',
     managementSource: 'repository',
+    importedAt: null,
   };
 }
 

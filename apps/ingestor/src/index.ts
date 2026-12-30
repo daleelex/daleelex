@@ -3,7 +3,7 @@ import { Prisma, PrismaClient } from '@prisma/client';
 import type { ManagementSource } from '@daleelex/shared';
 import { GitHubDocsClient } from './githubDocs.js';
 import { GitHubCatalogClient, type RepositoryListing } from './githubCatalog.js';
-import { planCatalogSync } from './catalogSync.js';
+import { planCatalogSync, type ServiceRecord } from './catalogSync.js';
 import { ownerSlugs, planDiscovery } from './discovery.js';
 import { GitHubRepositoryClient } from './githubRepositories.js';
 import { checks } from './checks/index.js';
@@ -150,9 +150,23 @@ async function syncCatalog(
   const [teams, existing] = await Promise.all([
     client.team.findMany({ select: { id: true } }),
     client.service.findMany({
-      select: { id: true, managementSource: true, repository: true, deletedAt: true },
+      select: {
+        id: true,
+        managementSource: true,
+        repository: true,
+        deletedAt: true,
+        importedAt: true,
+      },
     }),
   ]);
+  const imported = new Map(
+    existing
+      .filter(
+        (service) =>
+          service.managementSource === 'portal' && service.importedAt && !service.deletedAt,
+      )
+      .map((service) => [service.id, service.repository]),
+  );
 
   const plan = planCatalogSync({
     files,
@@ -160,6 +174,7 @@ async function syncCatalog(
     existing: new Map(
       existing.map((service) => [service.id, service.managementSource as ManagementSource]),
     ),
+    imported,
     retirable: new Map(
       existing
         .filter((service) => service.managementSource === 'repository' && !service.deletedAt)
@@ -177,9 +192,12 @@ async function syncCatalog(
     log('catalog.skipped', { repository, reasons });
   }
 
-  for (const { service, links, dependencies } of plan.upserts) {
+  const written: ServiceRecord[] = [];
+  let handedOver = 0;
+  for (const record of plan.upserts) {
+    const { service, links, dependencies, handover } = record;
     if (dryRun) {
-      log('catalog.would-sync', {
+      log(handover ? 'catalog.would-hand-over' : 'catalog.would-sync', {
         serviceId: service.id,
         repository: service.repository,
         name: service.name,
@@ -191,6 +209,33 @@ async function syncCatalog(
     }
 
     const fields = { ...service, managementSource: 'repository' as const };
+    if (handover) {
+      // The portal can still change this row, and may have since it was read.
+      // Restating the conditions keeps a service deleted a moment ago deleted.
+      const { count } = await client.service.updateMany({
+        where: {
+          id: service.id,
+          managementSource: 'portal',
+          importedAt: { not: null },
+          deletedAt: null,
+          repository: imported.get(service.id),
+        },
+        data: fields,
+      });
+      if (count === 0) {
+        log('catalog.handover-held', {
+          serviceId: service.id,
+          repository: service.repository,
+          message: 'The service changed in the portal during this run; the next run will retry.',
+        });
+        continue;
+      }
+      handedOver += 1;
+      written.push(record);
+      log('catalog.handed-over', { serviceId: service.id, repository: service.repository });
+      continue;
+    }
+
     await client.service.upsert({
       where: { id: service.id },
       create: fields,
@@ -198,13 +243,14 @@ async function syncCatalog(
       // catalogue rather than stay soft-deleted.
       update: { ...fields, deletedAt: null },
     });
+    written.push(record);
     log('catalog.synced', { serviceId: service.id, repository: service.repository });
   }
 
   // Links and dependencies go in a second pass: a dependency's target row has
   // to exist before the join row pointing at it can.
   if (!dryRun) {
-    for (const { service, links, dependencies } of plan.upserts) {
+    for (const { service, links, dependencies } of written) {
       await client.$transaction([
         // Neither has a stable identity in the file, so each service's set is
         // replaced wholesale rather than diffed.
@@ -241,7 +287,8 @@ async function syncCatalog(
     dryRun,
     repositories: repositories.length,
     registered: files.length,
-    synced: plan.upserts.length,
+    synced: dryRun ? plan.upserts.length : written.length,
+    handedOver: dryRun ? plan.upserts.filter((record) => record.handover).length : handedOver,
     retired: plan.retirements.length,
     links: plan.upserts.reduce((total, record) => total + record.links.length, 0),
     dependencies: plan.upserts.reduce((total, record) => total + record.dependencies.length, 0),

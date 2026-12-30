@@ -9,6 +9,7 @@ import { useWithToken } from '../lib/useWithToken';
 import { buildDependencyTree, flatten, type TreeNode } from '../lib/dependencyTree';
 import { EditServiceModal } from './EditServiceModal';
 import { EditDocModal } from './EditDocModal';
+import { RepositoryHandover } from './RepositoryHandover';
 import { ServiceLogsTab } from './ServiceLogsTab';
 import './ServiceDrawer.css';
 
@@ -230,6 +231,8 @@ function OverviewTab({ service }: { service: Service }) {
           </div>
         </>
       )}
+
+      <RepositoryHandover key={service.id} service={service} />
     </>
   );
 }
