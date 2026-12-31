@@ -224,3 +224,24 @@ model SyncRun {
   @@index([startedAt])
   @@map("sync_runs")
 }
+
+/// What is currently wrong with one repository or service, kept until a run
+/// checks it again and finds it fixed. Only the ingestor writes here.
+model SyncIssue {
+  id          Int      @id @default(autoincrement())
+  /// "catalog" | "docs" | "scorecards"
+  step        String
+  /// The repository or service ID the step works on.
+  subject     String
+  /// SyncReason from packages/shared.
+  reason      String
+  repository  String?
+  /// Not a foreign key: it may name a service that has since been deleted.
+  serviceId   String?  @map("service_id")
+  messages    String[]
+  firstSeenAt DateTime @map("first_seen_at")
+  lastSeenAt  DateTime @map("last_seen_at")
+
+  @@unique([step, subject, reason])
+  @@map("sync_issues")
+}

@@ -1,6 +1,6 @@
 import type { SyncReason } from '@daleelex/shared';
 import { blocksEverything } from './github.js';
-import { describeProblem } from './syncRun.js';
+import { describeProblem } from './problem.js';
 import type { Check, CheckResult, CheckService, RepositoryProbe } from './checks/index.js';
 import { isDemoRepository } from './checks/repository.js';
 

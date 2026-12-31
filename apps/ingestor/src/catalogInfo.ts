@@ -76,9 +76,13 @@ export function parseCatalogInfo(source: string, repository: string): ParseResul
   try {
     document = parse(source);
   } catch (error) {
+    // The first line says what and where. The rest quotes the file, which may be
+    // private, and this message is shown in the portal.
     return {
       service: null,
-      errors: [`${CATALOG_FILE} is not valid YAML: ${message(error)}`],
+      errors: [
+        `${CATALOG_FILE} is not valid YAML: ${message(error).split('\n')[0].replace(/:$/, '.')}`,
+      ],
       warnings,
     };
   }

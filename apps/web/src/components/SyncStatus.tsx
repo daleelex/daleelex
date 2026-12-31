@@ -13,6 +13,7 @@ import {
 } from '../lib/syncStatus';
 import { timeAgo } from '../lib/time';
 import { useWithToken } from '../lib/useWithToken';
+import { SyncIssues } from './SyncIssues';
 import './SyncStatus.css';
 
 const REFRESH_MS = 30_000;
@@ -58,7 +59,10 @@ export function SyncStatus() {
           Only administrators can see sync status. Profile shows how to get access.
         </div>
       ) : data ? (
-        <SyncReport status={data} />
+        <>
+          <SyncReport status={data} />
+          {data.lastRun && <SyncIssues finishedAt={data.lastRun.finishedAt} />}
+        </>
       ) : isPending ? (
         <div className="settings-loading">Loading sync status...</div>
       ) : (

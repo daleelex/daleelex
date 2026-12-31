@@ -1,14 +1,9 @@
 import { Prisma, type PrismaClient } from '@prisma/client';
 import type { SyncReason, SyncStepId, SyncStepResult } from '@daleelex/shared';
-import { GitHubError } from './github.js';
+import { describeProblem, type Problem } from './problem.js';
+import { IssueLog, planIssues } from './syncIssues.js';
 
 const KEEP_DAYS = 30;
-const MAX_DETAIL = 500;
-
-export interface Problem {
-  reason: SyncReason;
-  detail: string | null;
-}
 
 export interface StepOutcome {
   done: number;
@@ -18,20 +13,18 @@ export interface StepOutcome {
   problem: Problem | null;
 }
 
-/** What went wrong, in the terms the portal explains to an administrator. */
-export function describeProblem(error: unknown): Problem {
-  if (error instanceof GitHubError) {
-    return { reason: error.reason, detail: error.message.slice(0, MAX_DETAIL) };
-  }
-  // Prisma's messages quote source code and connection details; the log has them.
-  if (!(error instanceof Error) || error.name.startsWith('Prisma')) {
-    return { reason: 'unknown', detail: null };
-  }
-  return { reason: 'unknown', detail: error.message.slice(0, MAX_DETAIL) };
+export interface StepReport {
+  result: SyncStepResult;
+  /** Null when the step learned nothing reliable, so earlier issues must stand. */
+  issues: IssueLog | null;
 }
 
-export function stepOff(step: SyncStepId, reason: SyncReason): SyncStepResult {
-  return { step, status: 'off', reason, detail: null, done: 0, failed: 0, invalid: 0 };
+/** A step that is not configured has no issues: nothing is being synced to have any. */
+export function stepOff(step: SyncStepId, reason: SyncReason): StepReport {
+  return {
+    result: { step, status: 'off', reason, detail: null, done: 0, failed: 0, invalid: 0 },
+    issues: new IssueLog(),
+  };
 }
 
 /**
@@ -41,13 +34,14 @@ export function stepOff(step: SyncStepId, reason: SyncReason): SyncStepResult {
  */
 export async function runStep(
   step: SyncStepId,
-  work: () => Promise<StepOutcome>,
+  work: (issues: IssueLog) => Promise<StepOutcome>,
   onError: (error: unknown) => void,
-): Promise<SyncStepResult> {
+): Promise<StepReport> {
+  const issues = new IssueLog();
   try {
-    const { done, failed, invalid = 0, problem } = await work();
+    const { done, failed, invalid = 0, problem } = await work(issues);
     const troubled = failed > 0 || invalid > 0 || problem !== null;
-    return {
+    const result: SyncStepResult = {
       step,
       status: !troubled ? 'ok' : done === 0 && failed > 0 ? 'failed' : 'problems',
       reason: troubled
@@ -58,9 +52,21 @@ export async function runStep(
       failed,
       invalid,
     };
+    // An empty organisation says more about the token than about the repositories.
+    return { result, issues: problem?.reason === 'nothing_found' ? null : issues };
   } catch (error) {
     onError(error);
-    return { step, status: 'failed', ...describeProblem(error), done: 0, failed: 0, invalid: 0 };
+    return {
+      result: {
+        step,
+        status: 'failed',
+        ...describeProblem(error),
+        done: 0,
+        failed: 0,
+        invalid: 0,
+      },
+      issues: null,
+    };
   }
 }
 
@@ -79,9 +85,41 @@ export async function startRun(
   return id;
 }
 
-export async function finishRun(client: PrismaClient, id: number, steps: SyncStepResult[]) {
-  await client.syncRun.update({
-    where: { id },
-    data: { finishedAt: new Date(), steps: steps as unknown as Prisma.InputJsonValue },
+/** Closes the run and brings the list of current issues up to date, together or not at all. */
+export async function finishRun(client: PrismaClient, id: number, reports: StepReport[]) {
+  const now = new Date();
+  const existing = await client.syncIssue.findMany({
+    select: { id: true, step: true, subject: true, reason: true },
   });
+
+  const resolved: number[] = [];
+  const upserts = [];
+  for (const { result, issues } of reports) {
+    if (!issues) continue;
+    const { step } = result;
+    const stored = existing.filter((row) => row.step === step);
+    resolved.push(...planIssues(stored, issues));
+
+    for (const { subject, reason, ...fields } of issues.found) {
+      upserts.push(
+        client.syncIssue.upsert({
+          where: { step_subject_reason: { step, subject, reason } },
+          create: { step, subject, reason, ...fields, firstSeenAt: now, lastSeenAt: now },
+          update: { ...fields, lastSeenAt: now },
+        }),
+      );
+    }
+  }
+
+  await client.$transaction([
+    client.syncIssue.deleteMany({ where: { id: { in: resolved } } }),
+    ...upserts,
+    client.syncRun.update({
+      where: { id },
+      data: {
+        finishedAt: now,
+        steps: reports.map(({ result }) => result) as unknown as Prisma.InputJsonValue,
+      },
+    }),
+  ]);
 }

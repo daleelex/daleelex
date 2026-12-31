@@ -1,6 +1,6 @@
 import './env.js';
 import { Prisma, PrismaClient } from '@prisma/client';
-import type { ManagementSource, SyncStepResult } from '@daleelex/shared';
+import type { ManagementSource } from '@daleelex/shared';
 import { GitHubDocsClient } from './githubDocs.js';
 import { GitHubCatalogClient, type RepositoryListing } from './githubCatalog.js';
 import { planCatalogSync, type ServiceRecord } from './catalogSync.js';
@@ -10,16 +10,17 @@ import { checks } from './checks/index.js';
 import { isDemoRepository } from './checks/repository.js';
 import { changedResults, runChecks, type StoredResult } from './scorecard.js';
 import { blocksEverything } from './github.js';
+import { describeProblem, type Problem } from './problem.js';
 import { parseIntervalMinutes } from './schedule.js';
 import {
-  describeProblem,
   finishRun,
   runStep,
   startRun,
   stepOff,
-  type Problem,
   type StepOutcome,
+  type StepReport,
 } from './syncRun.js';
+import { repositorySubject, serviceSubject, type IssueLog } from './syncIssues.js';
 
 let prisma: PrismaClient | undefined;
 
@@ -110,20 +111,20 @@ async function runOnce(client: PrismaClient, dryRun: boolean, intervalMinutes: n
 }
 
 /** A malformed catalog file is its team's to fix, so it does not fail the run. */
-function countFailures(steps: SyncStepResult[]) {
+function countFailures(steps: StepReport[]) {
   return steps.reduce(
-    (total, { status, failed }) => total + (failed || (status === 'failed' ? 1 : 0)),
+    (total, { result: { status, failed } }) => total + (failed || (status === 'failed' ? 1 : 0)),
     0,
   );
 }
 
 /** Catalogue, documentation, scorecards. One failing does not stop the next. */
-async function runSteps(client: PrismaClient, dryRun: boolean): Promise<SyncStepResult[]> {
+async function runSteps(client: PrismaClient, dryRun: boolean): Promise<StepReport[]> {
   const githubToken = process.env.GITHUB_TOKEN;
   const apiUrl = process.env.GITHUB_API_URL;
 
   const org = process.env.GITHUB_ORG;
-  const steps: SyncStepResult[] = [];
+  const steps: StepReport[] = [];
   const report = (event: string) => (error: unknown) =>
     log(event, { message: errorMessage(error) });
 
@@ -137,7 +138,7 @@ async function runSteps(client: PrismaClient, dryRun: boolean): Promise<SyncStep
     steps.push(
       await runStep(
         'catalog',
-        () => syncCatalog(client, github, org, dryRun),
+        (issues) => syncCatalog(client, github, org, dryRun, issues),
         report('catalog.step-failed'),
       ),
     );
@@ -158,7 +159,7 @@ async function runSteps(client: PrismaClient, dryRun: boolean): Promise<SyncStep
     githubToken
       ? await runStep(
           'docs',
-          () => syncTechDocs(client, new GitHubDocsClient(githubToken, apiUrl)),
+          (issues) => syncTechDocs(client, new GitHubDocsClient(githubToken, apiUrl), issues),
           report('techdocs.step-failed'),
         )
       : stepOff('docs', 'no_token'),
@@ -169,10 +170,11 @@ async function runSteps(client: PrismaClient, dryRun: boolean): Promise<SyncStep
   steps.push(
     await runStep(
       'scorecards',
-      () =>
+      (issues) =>
         syncScorecards(
           client,
           githubToken ? new GitHubRepositoryClient(githubToken, apiUrl) : null,
+          issues,
         ),
       report('scorecard.step-failed'),
     ),
@@ -190,6 +192,7 @@ async function syncCatalog(
   github: GitHubCatalogClient,
   org: string,
   dryRun: boolean,
+  issues: IssueLog,
 ): Promise<StepOutcome> {
   // Same escape hatch as DOCS_SYNC_REF: normally the default branch, but a
   // branch can be named while testing a change to the contract.
@@ -209,6 +212,7 @@ async function syncCatalog(
     } catch (error) {
       failed += 1;
       unreadable.add(repository);
+      issues.addError(repositorySubject(repository), error);
       problem ??= describeProblem(error);
       log('catalog.failed', { repository, message: errorMessage(error) });
     }
@@ -252,11 +256,13 @@ async function syncCatalog(
 
   for (const { repository, messages } of plan.warnings) {
     for (const message of messages) log('catalog.warning', { repository, message });
+    issues.add(repositorySubject(repository), 'file_warnings', messages);
   }
   // A malformed file is that team's problem to fix — it must not stop the rest
   // of the catalogue from syncing, so these are reported, not counted as failures.
   for (const { repository, reasons } of plan.skipped) {
     log('catalog.skipped', { repository, reasons });
+    issues.add(repositorySubject(repository), 'invalid_files', reasons);
   }
 
   const written: ServiceRecord[] = [];
@@ -372,6 +378,7 @@ async function syncCatalog(
       registered: files.map((file) => file.repository),
       unreadable,
       startedAt,
+      issues,
     });
     failed += candidates.failed;
     problem ??= candidates.problem;
@@ -398,6 +405,7 @@ async function syncCandidates(
     registered: string[];
     unreadable: ReadonlySet<string>;
     startedAt: Date;
+    issues: IssueLog;
   },
 ) {
   const [services, stored] = await Promise.all([
@@ -436,6 +444,7 @@ async function syncCandidates(
       } catch (error) {
         failed += 1;
         problem ??= describeProblem(error);
+        scan.issues.addError(repositorySubject(fields.repository), error);
         log('discovery.owner-failed', {
           repository: fields.repository,
           message: errorMessage(error),
@@ -468,7 +477,11 @@ async function syncCandidates(
   return { failed, problem };
 }
 
-async function syncTechDocs(client: PrismaClient, github: GitHubDocsClient): Promise<StepOutcome> {
+async function syncTechDocs(
+  client: PrismaClient,
+  github: GitHubDocsClient,
+  issues: IssueLog,
+): Promise<StepOutcome> {
   // Not GITHUB_REF — GitHub Actions sets that to the portal repo's own ref,
   // which would silently override the default when syncing other repositories.
   const ref = process.env.DOCS_SYNC_REF ?? 'HEAD';
@@ -483,7 +496,7 @@ async function syncTechDocs(client: PrismaClient, github: GitHubDocsClient): Pro
   let failed = 0;
   let problem: Problem | null = null;
 
-  for (const service of services) {
+  for (const [index, service] of services.entries()) {
     try {
       const result = await github.fetchDocs(service.repository!, ref);
       const paths = result.docs.map((doc) => doc.path);
@@ -529,6 +542,7 @@ async function syncTechDocs(client: PrismaClient, github: GitHubDocsClient): Pro
     } catch (error) {
       failed += 1;
       problem ??= describeProblem(error);
+      issues.addError(serviceSubject(service), error);
       console.error(
         JSON.stringify({
           event: 'techdocs.failed',
@@ -540,6 +554,7 @@ async function syncTechDocs(client: PrismaClient, github: GitHubDocsClient): Pro
       // The rest would fail the same way, and asking on would only prolong a rate limit.
       if (blocksEverything(error)) {
         failed = services.length - synced;
+        for (const { id } of services.slice(index)) issues.undetermined.add(id);
         break;
       }
     }
@@ -556,6 +571,7 @@ async function syncTechDocs(client: PrismaClient, github: GitHubDocsClient): Pro
 async function syncScorecards(
   client: PrismaClient,
   github: GitHubRepositoryClient | null,
+  issues: IssueLog,
 ): Promise<StepOutcome> {
   // The code is the source of truth for what a check is; the table only adds
   // the `enabled` switch, which is why updates leave that column alone.
@@ -607,7 +623,15 @@ async function syncScorecards(
     github,
   );
 
-  for (const error of errors) log('scorecard.check-failed', { ...error });
+  const byId = new Map(services.map((service) => [service.id, service]));
+  const labels = new Map(checks.map((check) => [check.id, check.label]));
+  for (const error of errors) {
+    log('scorecard.check-failed', { ...error });
+    issues.addProblem(serviceSubject(byId.get(error.serviceId)!), {
+      reason: error.reason,
+      detail: `${labels.get(error.checkId)}: ${error.message}`,
+    });
+  }
 
   const changed = changedResults(latest, results);
   if (changed.length > 0) {

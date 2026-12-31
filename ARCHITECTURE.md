@@ -111,6 +111,12 @@ so the wording can change without touching stored rows. A row is written when a 
 completed when it ends, and carries the schedule in force: that is what lets the API notice a
 worker that died or stopped, which by definition cannot report itself.
 
+`sync_issues` holds what is currently wrong with individual repositories and services, one row per
+step, subject and reason, so a long-standing problem keeps its first-seen date. Not finding a problem
+only clears it if the run could really check: a repository that could not be read keeps what was known
+about its file. Causes that hit everything alike, such as a rejected token, are reported on the step
+and not once per service. Messages never quote file contents, since a repository may be private.
+
 Failing to write the record never stops a sync.
 
 ## Scorecard model
