@@ -461,3 +461,57 @@ export interface IgnoreRepositoriesRequest {
 export interface IgnoreRepositoriesResponse {
   updated: number;
 }
+
+export type SyncStepId = 'catalog' | 'docs' | 'scorecards';
+
+/** `off` means the step is not configured, which is a choice rather than a failure. */
+export type SyncStepStatus = 'ok' | 'problems' | 'failed' | 'off';
+
+/** Why a step is not `ok`. Stable codes: the ingestor records them and the web app words the advice. */
+export type SyncReason =
+  | 'no_token'
+  | 'no_org'
+  | 'token_rejected'
+  | 'access_denied'
+  | 'rate_limited'
+  | 'not_found'
+  | 'github_error'
+  | 'unreachable'
+  | 'nothing_found'
+  | 'invalid_files'
+  | 'unknown';
+
+export interface SyncStepResult {
+  step: SyncStepId;
+  status: SyncStepStatus;
+  /** The first cause met; null when `ok`. */
+  reason: SyncReason | null;
+  /** The underlying message, for whoever has to dig. Can name private repositories. */
+  detail: string | null;
+  /** Services synced or checked. */
+  done: number;
+  /** Repositories, services or checks that could not be read or run. */
+  failed: number;
+  /** catalog-info.yaml files that were read but could not be used. */
+  invalid: number;
+}
+
+export interface SyncRun {
+  startedAt: string;
+  finishedAt: string;
+  steps: SyncStepResult[];
+}
+
+export interface SyncStatusResponse {
+  /**
+   * `never`: no run is recorded. `overdue`: a scheduled run should have started
+   * by now. `stalled`: the newest run started long ago and never finished.
+   */
+  health: 'never' | 'current' | 'overdue' | 'stalled';
+  /** When the newest run started, if it has not finished. */
+  unfinishedSince: string | null;
+  /** Minutes between runs; null when runs are started by hand. */
+  intervalMinutes: number | null;
+  /** The newest run that finished. */
+  lastRun: SyncRun | null;
+}

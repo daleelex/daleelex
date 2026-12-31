@@ -294,6 +294,17 @@ Behaviour worth knowing before you point it at a real organisation:
   since that points at the token or `GITHUB_ORG` rather than at every service being withdrawn.
 - Portal-managed services are never retired by ingestion.
 
+### Checking that sync works
+
+Administrators can see how the last run went under **Settings → GitHub sync**: whether repositories,
+docs and scorecards were each updated, what to do about a step that failed, and a warning when a
+scheduled run is overdue or never finished.
+
+- The three steps are independent, so GitHub refusing the repository list does not stop the others.
+- A rejected token or a rate limit ends a step early, since every further request would fail too.
+- Runs are kept for 30 days. A `--dry-run` is not recorded.
+- If the database is down, nothing can be recorded; that only shows in the ingestor's log.
+
 ### Finding repositories to import
 
 Each run also records the repositories that have no `catalog-info.yaml` and that no service points

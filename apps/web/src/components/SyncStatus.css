@@ -1,0 +1,75 @@
+.sync-alert {
+  margin-bottom: 18px;
+}
+
+.sync-retry {
+  align-self: flex-start;
+  margin-top: 8px;
+}
+
+.sync-when {
+  margin: 0 0 12px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.sync-steps {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  list-style: none;
+}
+
+.sync-step {
+  padding: 16px 20px;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.sync-step + .sync-step {
+  border-top: 1px solid var(--line);
+}
+
+.sync-step-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.sync-step p {
+  margin: 4px 0 0;
+}
+
+.sync-step .sync-advice {
+  color: var(--ink);
+}
+
+.sync-step details {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.sync-step summary {
+  cursor: pointer;
+}
+
+.sync-step code {
+  overflow-wrap: anywhere;
+}
+
+.sync-badge-warn {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+  color: var(--warn);
+  font-size: 11px;
+  font-weight: 600;
+}

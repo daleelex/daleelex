@@ -3,6 +3,7 @@ import type {
   TeamListResponse,
   HealthResponse,
   StatsResponse,
+  SyncStatusResponse,
   ServiceDocListResponse,
   ServiceDoc,
   TechDocsIndexResponse,
@@ -191,6 +192,7 @@ export const api = {
     postWithAuth<ImportRepositoriesResponse>('/import/repositories', body, token),
   ignoreRepositories: (body: IgnoreRepositoriesRequest, token: string) =>
     postWithAuth<IgnoreRepositoriesResponse>('/import/repositories/ignore', body, token),
+  syncStatus: (token: string) => getWithAuth<SyncStatusResponse>('/sync/status', token),
   techDocsIndex: (token: string) => getWithAuth<TechDocsIndexResponse>('/docs', token),
   serviceDocs: (serviceId: string, token: string) =>
     getWithAuth<ServiceDocListResponse>(`/services/${serviceId}/docs`, token),

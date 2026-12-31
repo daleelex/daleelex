@@ -1,6 +1,6 @@
 import './env.js';
 import { Prisma, PrismaClient } from '@prisma/client';
-import type { ManagementSource } from '@daleelex/shared';
+import type { ManagementSource, SyncStepResult } from '@daleelex/shared';
 import { GitHubDocsClient } from './githubDocs.js';
 import { GitHubCatalogClient, type RepositoryListing } from './githubCatalog.js';
 import { planCatalogSync, type ServiceRecord } from './catalogSync.js';
@@ -9,7 +9,17 @@ import { GitHubRepositoryClient } from './githubRepositories.js';
 import { checks } from './checks/index.js';
 import { isDemoRepository } from './checks/repository.js';
 import { changedResults, runChecks, type StoredResult } from './scorecard.js';
+import { blocksEverything } from './github.js';
 import { parseIntervalMinutes } from './schedule.js';
+import {
+  describeProblem,
+  finishRun,
+  runStep,
+  startRun,
+  stepOff,
+  type Problem,
+  type StepOutcome,
+} from './syncRun.js';
 
 let prisma: PrismaClient | undefined;
 
@@ -34,7 +44,7 @@ async function main() {
   const client = prisma;
 
   if (intervalMinutes === null || dryRun) {
-    if ((await runOnce(client, dryRun)) > 0) process.exitCode = 1;
+    if ((await runOnce(client, dryRun, null)) > 0) process.exitCode = 1;
     return;
   }
 
@@ -52,7 +62,7 @@ async function main() {
   log('ingestor.scheduled', { intervalMinutes });
   while (!stopping) {
     try {
-      const failures = await runOnce(client, false);
+      const failures = await runOnce(client, false, intervalMinutes);
       log('ingestor.run-completed', { failures });
     } catch (error) {
       // One bad run (database restarting, GitHub down) must not end the
@@ -72,47 +82,102 @@ async function main() {
   log('ingestor.stopped');
 }
 
-/** One full pass: catalogue, documentation, scorecards. Returns the failure count. */
-async function runOnce(client: PrismaClient, dryRun: boolean) {
+/**
+ * One full pass, recorded so that administrators can see in the portal how it
+ * went. Returns the failure count.
+ */
+async function runOnce(client: PrismaClient, dryRun: boolean, intervalMinutes: number | null) {
+  if (dryRun) return countFailures(await runSteps(client, true));
+
+  // The record is about the sync, never a reason to skip it.
+  let runId: number | null = null;
+  try {
+    runId = await startRun(client, new Date(), intervalMinutes);
+  } catch (error) {
+    log('ingestor.record-failed', { message: errorMessage(error) });
+  }
+
+  const steps = await runSteps(client, false);
+
+  if (runId !== null) {
+    try {
+      await finishRun(client, runId, steps);
+    } catch (error) {
+      log('ingestor.record-failed', { message: errorMessage(error) });
+    }
+  }
+  return countFailures(steps);
+}
+
+/** A malformed catalog file is its team's to fix, so it does not fail the run. */
+function countFailures(steps: SyncStepResult[]) {
+  return steps.reduce(
+    (total, { status, failed }) => total + (failed || (status === 'failed' ? 1 : 0)),
+    0,
+  );
+}
+
+/** Catalogue, documentation, scorecards. One failing does not stop the next. */
+async function runSteps(client: PrismaClient, dryRun: boolean): Promise<SyncStepResult[]> {
   const githubToken = process.env.GITHUB_TOKEN;
   const apiUrl = process.env.GITHUB_API_URL;
 
   const org = process.env.GITHUB_ORG;
-  let failures = 0;
+  const steps: SyncStepResult[] = [];
+  const report = (event: string) => (error: unknown) =>
+    log(event, { message: errorMessage(error) });
+
   if (!githubToken) {
     log('github.disabled', {
       message: 'Set GITHUB_TOKEN to sync the catalogue and documentation from repositories.',
     });
+    steps.push(stepOff('catalog', 'no_token'));
   } else if (org) {
-    failures += await syncCatalog(
-      client,
-      new GitHubCatalogClient(githubToken, apiUrl),
-      org,
-      dryRun,
+    const github = new GitHubCatalogClient(githubToken, apiUrl);
+    steps.push(
+      await runStep(
+        'catalog',
+        () => syncCatalog(client, github, org, dryRun),
+        report('catalog.step-failed'),
+      ),
     );
   } else {
     log('catalog.disabled', {
       message: 'Set GITHUB_ORG to ingest catalog-info.yaml files from an organisation.',
     });
+    steps.push(stepOff('catalog', 'no_org'));
   }
 
   if (dryRun) {
     log('techdocs.skipped', { message: 'Dry run; documentation sync not attempted.' });
     log('scorecard.skipped', { message: 'Dry run; checks not run.' });
-    return failures;
+    return steps;
   }
 
-  if (githubToken) {
-    failures += await syncTechDocs(client, new GitHubDocsClient(githubToken, apiUrl));
-  }
+  steps.push(
+    githubToken
+      ? await runStep(
+          'docs',
+          () => syncTechDocs(client, new GitHubDocsClient(githubToken, apiUrl)),
+          report('techdocs.step-failed'),
+        )
+      : stepOff('docs', 'no_token'),
+  );
   // Last, so checks see the catalogue this run just wrote. Most checks read
   // only the catalogue, so they run without a token too; the ones that need
   // GitHub skip themselves.
-  failures += await syncScorecards(
-    client,
-    githubToken ? new GitHubRepositoryClient(githubToken, apiUrl) : null,
+  steps.push(
+    await runStep(
+      'scorecards',
+      () =>
+        syncScorecards(
+          client,
+          githubToken ? new GitHubRepositoryClient(githubToken, apiUrl) : null,
+        ),
+      report('scorecard.step-failed'),
+    ),
   );
-  return failures;
+  return steps;
 }
 
 /**
@@ -125,7 +190,7 @@ async function syncCatalog(
   github: GitHubCatalogClient,
   org: string,
   dryRun: boolean,
-) {
+): Promise<StepOutcome> {
   // Same escape hatch as DOCS_SYNC_REF: normally the default branch, but a
   // branch can be named while testing a change to the contract.
   const ref = process.env.CATALOG_SYNC_REF;
@@ -135,6 +200,7 @@ async function syncCatalog(
   const files = [];
   const unreadable = new Set<string>();
   let failed = 0;
+  let problem: Problem | null = null;
 
   for (const repository of repositories) {
     try {
@@ -143,6 +209,7 @@ async function syncCatalog(
     } catch (error) {
       failed += 1;
       unreadable.add(repository);
+      problem ??= describeProblem(error);
       log('catalog.failed', { repository, message: errorMessage(error) });
     }
   }
@@ -266,7 +333,10 @@ async function syncCatalog(
     }
   }
 
-  if (plan.retirementsHeld) log('catalog.retirement-held', { message: plan.retirementsHeld });
+  if (plan.retirementsHeld) {
+    log('catalog.retirement-held', { message: plan.retirementsHeld });
+    problem ??= { reason: 'nothing_found', detail: plan.retirementsHeld };
+  }
   for (const { id, repository } of plan.retirements) {
     log(dryRun ? 'catalog.would-retire' : 'catalog.retired', { serviceId: id, repository });
   }
@@ -297,15 +367,22 @@ async function syncCatalog(
   });
 
   if (!dryRun) {
-    failed += await syncCandidates(client, github, {
+    const candidates = await syncCandidates(client, github, {
       listings,
       registered: files.map((file) => file.repository),
       unreadable,
       startedAt,
     });
+    failed += candidates.failed;
+    problem ??= candidates.problem;
   }
 
-  return failed;
+  return {
+    done: dryRun ? plan.upserts.length : written.length,
+    failed,
+    invalid: plan.skipped.length,
+    problem,
+  };
 }
 
 /**
@@ -342,6 +419,7 @@ async function syncCandidates(
   });
 
   let failed = 0;
+  let problem: Problem | null = null;
   for (const { fields, readOwner } of plan.candidates) {
     let owner = {};
     if (readOwner) {
@@ -357,6 +435,7 @@ async function syncCandidates(
         };
       } catch (error) {
         failed += 1;
+        problem ??= describeProblem(error);
         log('discovery.owner-failed', {
           repository: fields.repository,
           message: errorMessage(error),
@@ -372,7 +451,10 @@ async function syncCandidates(
     });
   }
 
-  if (plan.removalsHeld) log('discovery.removal-held', { message: plan.removalsHeld });
+  if (plan.removalsHeld) {
+    log('discovery.removal-held', { message: plan.removalsHeld });
+    problem ??= { reason: 'nothing_found', detail: plan.removalsHeld };
+  }
   if (plan.removals.length > 0) {
     await client.repositoryCandidate.deleteMany({ where: { repository: { in: plan.removals } } });
   }
@@ -383,10 +465,10 @@ async function syncCandidates(
     removed: plan.removals.length,
     failed,
   });
-  return failed;
+  return { failed, problem };
 }
 
-async function syncTechDocs(client: PrismaClient, github: GitHubDocsClient) {
+async function syncTechDocs(client: PrismaClient, github: GitHubDocsClient): Promise<StepOutcome> {
   // Not GITHUB_REF — GitHub Actions sets that to the portal repo's own ref,
   // which would silently override the default when syncing other repositories.
   const ref = process.env.DOCS_SYNC_REF ?? 'HEAD';
@@ -399,6 +481,7 @@ async function syncTechDocs(client: PrismaClient, github: GitHubDocsClient) {
 
   let synced = 0;
   let failed = 0;
+  let problem: Problem | null = null;
 
   for (const service of services) {
     try {
@@ -445,6 +528,7 @@ async function syncTechDocs(client: PrismaClient, github: GitHubDocsClient) {
       );
     } catch (error) {
       failed += 1;
+      problem ??= describeProblem(error);
       console.error(
         JSON.stringify({
           event: 'techdocs.failed',
@@ -453,18 +537,26 @@ async function syncTechDocs(client: PrismaClient, github: GitHubDocsClient) {
           message: error instanceof Error ? error.message : String(error),
         }),
       );
+      // The rest would fail the same way, and asking on would only prolong a rate limit.
+      if (blocksEverything(error)) {
+        failed = services.length - synced;
+        break;
+      }
     }
   }
 
   log('techdocs.completed', { synced, failed });
-  return failed;
+  return { done: synced, failed, problem };
 }
 
 /**
  * Runs the registered checks against every service in the catalogue, portal-
  * managed ones included, and records the outcomes that changed.
  */
-async function syncScorecards(client: PrismaClient, github: GitHubRepositoryClient | null) {
+async function syncScorecards(
+  client: PrismaClient,
+  github: GitHubRepositoryClient | null,
+): Promise<StepOutcome> {
   // The code is the source of truth for what a check is; the table only adds
   // the `enabled` switch, which is why updates leave that column alone.
   for (const { id, label, category, weight } of checks) {
@@ -539,7 +631,11 @@ async function syncScorecards(client: PrismaClient, github: GitHubRepositoryClie
     failed: errors.length,
   });
 
-  return errors.length;
+  return {
+    done: services.length,
+    failed: errors.length,
+    problem: errors[0] ? { reason: errors[0].reason, detail: errors[0].message } : null,
+  };
 }
 
 function errorMessage(error: unknown) {
