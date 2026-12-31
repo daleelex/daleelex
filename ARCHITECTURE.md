@@ -103,6 +103,16 @@ those conditions, so a service deleted or pointed at another repository during a
 The web app only builds a link to GitHub's new-file page; a person commits the file,
 and DaleelEx never needs write access to a repository.
 
+## Sync status
+
+The ingestor records each run in `sync_runs`, with one result per step, and the API serves the
+newest to administrators. The ingestor stores a stable reason code and the web app words the advice,
+so the wording can change without touching stored rows. A row is written when a run starts and
+completed when it ends, and carries the schedule in force: that is what lets the API notice a
+worker that died or stopped, which by definition cannot report itself.
+
+Failing to write the record never stops a sync.
+
 ## Scorecard model
 
 Scorecards tell a team whether their service meets the bar for production. Each check implements:

@@ -6,6 +6,7 @@ import { api } from '../api';
 import { useWithToken } from '../lib/useWithToken';
 import { useTheme } from '../lib/theme';
 import { AdminAccess } from '../components/AdminAccess';
+import { SyncStatus } from '../components/SyncStatus';
 import './SettingsPage.css';
 
 const NAV_GROUPS = [
@@ -21,6 +22,7 @@ const NAV_GROUPS = [
     items: [
       { id: 'jenkins', label: 'Jenkins' },
       { id: 'loki', label: 'Loki' },
+      { id: 'sync', label: 'GitHub sync' },
     ],
   },
 ];
@@ -61,6 +63,7 @@ export function SettingsPage() {
           {active === 'appearance' && <AppearanceSection />}
           {active === 'jenkins' && <JenkinsSection />}
           {active === 'loki' && <LokiSection />}
+          {active === 'sync' && <SyncStatus />}
         </div>
       </div>
     </>
