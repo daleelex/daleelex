@@ -10,6 +10,7 @@ import { buildDependencyTree, flatten, type TreeNode } from '../lib/dependencyTr
 import { EditServiceModal } from './EditServiceModal';
 import { EditDocModal } from './EditDocModal';
 import { RepositoryHandover } from './RepositoryHandover';
+import { ServiceSyncIssues, useServiceSync } from './ServiceSyncIssues';
 import { ServiceLogsTab } from './ServiceLogsTab';
 import './ServiceDrawer.css';
 
@@ -163,7 +164,12 @@ export function ServiceDrawer({
 
           <div className="tab-content">
             {tab === 'overview' && <OverviewTab service={service} />}
-            {tab === 'scorecard' && <ScorecardTab serviceId={service.id} />}
+            {tab === 'scorecard' && (
+              <>
+                <ServiceSyncIssues serviceId={service.id} step="scorecards" />
+                <ScorecardTab serviceId={service.id} />
+              </>
+            )}
             {tab === 'dependencies' && <DependenciesTab service={service} />}
             {tab === 'logs' && <ServiceLogsTab serviceId={service.id} />}
             {tab === 'docs' && <DocsTab serviceId={service.id} links={service.links} />}
@@ -184,6 +190,7 @@ export function ServiceDrawer({
 function OverviewTab({ service }: { service: Service }) {
   return (
     <>
+      <ServiceSyncIssues serviceId={service.id} />
       <div className="kv-grid">
         <div className="kv">
           <div className="meta-label">Owner team</div>
@@ -429,6 +436,7 @@ function DocsTab({ serviceId, links }: { serviceId: string; links: ServiceLink[]
   const withToken = useWithToken();
   const [selectedDoc, setSelectedDoc] = useState<ServiceDocSummary | null>(null);
   const [editingDoc, setEditingDoc] = useState(false);
+  const { troubled } = useServiceSync(serviceId, 'docs');
 
   const { data: docList, isLoading: listLoading } = useQuery({
     queryKey: ['service-docs', serviceId],
@@ -498,6 +506,7 @@ function DocsTab({ serviceId, links }: { serviceId: string; links: ServiceLink[]
 
   return (
     <div>
+      <ServiceSyncIssues serviceId={serviceId} step="docs" />
       {docs.length > 0 && (
         <>
           <h4 className="section-title">Documentation</h4>
@@ -544,7 +553,7 @@ function DocsTab({ serviceId, links }: { serviceId: string; links: ServiceLink[]
         </>
       )}
 
-      {docs.length === 0 && !hasLinks && (
+      {docs.length === 0 && !hasLinks && !troubled && (
         <div className="dep-empty">
           <DocIcon />
           <p>No docs yet.</p>

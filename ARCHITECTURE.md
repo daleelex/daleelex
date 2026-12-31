@@ -117,6 +117,10 @@ only clears it if the run could really check: a repository that could not be rea
 about its file. Causes that hit everything alike, such as a rejected token, are reported on the step
 and not once per service. Messages never quote file contents, since a repository may be private.
 
+A service's own problems are shown to everyone signed in, because an unowned service has no team to
+tell. That view carries messages about the service's own `catalog-info.yaml` but not raw errors from
+GitHub, which only administrators see.
+
 Failing to write the record never stops a sync.
 
 ## Scorecard model
