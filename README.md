@@ -424,7 +424,7 @@ Each sync reads documents at a stable commit, updates changed pages, and removes
 
 ## Loki integration
 
-Each service's Logs tab reads from Grafana Loki. An administrator connects it under **Settings → Integrations → Loki** by entering the Loki URL and the stream label that carries the catalog service ID (`service_id` by default); the change applies immediately, without restarting the API. `LOKI_URL` and `LOKI_SERVICE_LABEL` in the API's environment act as a fallback when nothing is saved. With neither, the Logs tab shows generated sample lines. Loki authentication is not supported yet.
+Each service's Logs tab reads from Grafana Loki. An administrator connects it under **Settings → Integrations → Loki** by entering the Loki URL and the stream label that carries the catalog service ID (`service_id` by default); the change applies immediately, without restarting the API. `LOKI_URL` and `LOKI_SERVICE_LABEL` in the API's environment act as a fallback when nothing is saved. With neither, the Logs tab shows generated sample lines, under a notice saying they are not real. Loki authentication is not supported yet.
 
 See [docs/LOGS.md](./docs/LOGS.md) for how services label their logs, how to try it locally, and troubleshooting.
 

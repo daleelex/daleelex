@@ -32,6 +32,8 @@ const MESSAGE_TEMPLATES = [
 ];
 
 export class MockLogSource implements LogSource {
+  readonly sample = true;
+
   async query(query: LogQuery): Promise<LogPage> {
     const scope = queryScope(query);
     const cursor = query.cursor ? decodeCursor(query.cursor) : null;
@@ -90,7 +92,7 @@ function generateEntries(query: LogQuery): ServiceLogEntry[] {
       message: `${MESSAGE_TEMPLATES[templateIndex]} · ${query.selector.serviceId}`,
       labels: {
         service_id: query.selector.serviceId,
-        environment: 'production',
+        environment: 'sample',
         instance: `${query.selector.serviceId}-${(index % 3) + 1}`,
       },
     });

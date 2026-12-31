@@ -52,6 +52,7 @@ const queryLogs = vi.fn().mockResolvedValue({
 });
 
 const source: LogSource = {
+  sample: false,
   query: queryLogs,
 };
 
@@ -211,6 +212,7 @@ describe('service logs route', () => {
           labels: { service_id: 'svc-1' },
         },
       ],
+      sample: false,
       next_cursor: 'next-page',
     });
     expect(queryLogs).toHaveBeenCalledWith({
@@ -249,6 +251,8 @@ describe('service logs route', () => {
     expect(first.statusCode).toBe(200);
     expect(firstBody.data).toHaveLength(3);
     expect(firstBody.next_cursor).toBeTruthy();
+    expect(firstBody.sample).toBe(true);
+    expect(secondBody.sample).toBe(true);
     expect(second.statusCode).toBe(200);
     expect(secondBody.data).toHaveLength(3);
     // Disjoint, not merely "not a superset" — an off-by-one that repeats only the

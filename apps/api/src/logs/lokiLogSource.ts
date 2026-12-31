@@ -66,6 +66,7 @@ const LEVELS: Record<string, LogLevel> = {
 const REQUEST_TIMEOUT_MS = 10_000;
 
 export class LokiLogSource implements LogSource {
+  readonly sample = false;
   private readonly baseUrl: string;
   private readonly serviceLabel: string;
   private readonly fetch: typeof fetch;

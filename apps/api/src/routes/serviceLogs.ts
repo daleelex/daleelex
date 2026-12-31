@@ -140,7 +140,7 @@ export async function serviceLogsRoute(app: FastifyInstance, options: ServiceLog
           limit: req.query.limit,
         });
 
-        return { data: page.entries, next_cursor: page.nextCursor };
+        return { data: page.entries, sample: logSource.sample, next_cursor: page.nextCursor };
       } catch (error) {
         if (error instanceof InvalidLogCursorError) {
           return sendApiError(req, reply, 422, 'invalid_cursor', error.message);
