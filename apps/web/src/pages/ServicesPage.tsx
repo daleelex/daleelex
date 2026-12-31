@@ -11,6 +11,7 @@ import { TopBarActions } from '../lib/topbar';
 import { toServiceHealth, stateWeight, STATE_LABEL, type ServiceHealth } from '../lib/health';
 import { api } from '../api';
 import { useWithToken } from '../lib/useWithToken';
+import { SyncNotice } from '../components/SyncNotice';
 import './ServicesPage.css';
 
 const TIERS = ['All', 'Tier 1', 'Tier 2', 'Tier 3'] as const;
@@ -179,6 +180,8 @@ export function ServicesPage() {
           </ul>
         )}
       </header>
+
+      {isAdmin && <SyncNotice />}
 
       {notice && (
         <div className={`catalog-notice ${notice.kind}`} role="status">
