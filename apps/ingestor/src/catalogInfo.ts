@@ -274,6 +274,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function describe(value: unknown) {
   if (value === undefined) return 'nothing';
   if (value === null) return 'null';
+  // Shown in the portal, so a misplaced block of the file is named, not copied.
+  if (Array.isArray(value)) return 'a list';
+  if (typeof value === 'object') return 'a mapping';
   return JSON.stringify(value);
 }
 

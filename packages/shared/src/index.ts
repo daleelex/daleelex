@@ -536,3 +536,18 @@ export interface SyncIssueListResponse {
   data: SyncIssue[];
   total: number;
 }
+
+/** A sync problem as everyone signed in sees it on the service's own page. */
+export type ServiceSyncIssue = Pick<
+  SyncIssue,
+  'id' | 'step' | 'reason' | 'repository' | 'firstSeenAt'
+> & {
+  /** Only what is wrong with the service's own file. Raw errors are for administrators. */
+  messages: string[];
+};
+
+export interface ServiceSyncIssuesResponse {
+  data: ServiceSyncIssue[];
+  /** Steps the last run could not do for any service, so this one's data may be old. */
+  interrupted: Extract<SyncStepId, 'docs' | 'scorecards'>[];
+}

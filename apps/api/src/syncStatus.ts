@@ -1,4 +1,8 @@
-import type { SyncStatusResponse, SyncStepResult } from '@daleelex/shared';
+import type {
+  ServiceSyncIssuesResponse,
+  SyncStatusResponse,
+  SyncStepResult,
+} from '@daleelex/shared';
 
 const MINUTE = 60_000;
 // A one-off run has no schedule to judge it by; no real one takes this long.
@@ -49,4 +53,25 @@ export function syncStatus(
         }
       : null,
   };
+}
+
+/**
+ * The steps that failed for reasons no single service is to blame for. A lost
+ * connection counts only when it stopped a whole step: one that dropped a
+ * single request says nothing about the other services.
+ */
+export function interruptedSteps(
+  steps: SyncStepResult[],
+): ServiceSyncIssuesResponse['interrupted'] {
+  const offline = steps.some((s) => s.status === 'failed' && s.reason === 'unreachable');
+  return (['docs', 'scorecards'] as const).filter((id) =>
+    steps.some(
+      ({ step, status, reason }) =>
+        step === id &&
+        (status === 'failed' ||
+          reason === 'token_rejected' ||
+          reason === 'rate_limited' ||
+          (offline && reason === 'unreachable')),
+    ),
+  );
 }

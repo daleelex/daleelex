@@ -39,6 +39,8 @@ vi.mock('./db.js', () => {
         count: 1,
       }),
       scorecardCheck: model({ findMany: [] }),
+      syncIssue: model({ findMany: [] }),
+      syncRun: model({ findFirst: null }),
       integrationConfig: model({ findUnique: null }),
       ...model({ $queryRaw: [] }),
     },
@@ -59,6 +61,7 @@ const CATALOGUE_READS = [
   '/api/v1/docs',
   '/api/v1/services/:id/docs',
   '/api/v1/services/:id/docs/:docId',
+  '/api/v1/services/:id/sync-issues',
   '/api/v1/integrations/jenkins',
   '/api/v1/integrations/jenkins/health',
 ];
