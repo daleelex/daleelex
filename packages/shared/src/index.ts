@@ -479,6 +479,7 @@ export type SyncReason =
   | 'unreachable'
   | 'nothing_found'
   | 'invalid_files'
+  | 'file_warnings'
   | 'unknown';
 
 export interface SyncStepResult {
@@ -514,4 +515,24 @@ export interface SyncStatusResponse {
   intervalMinutes: number | null;
   /** The newest run that finished. */
   lastRun: SyncRun | null;
+}
+
+/** Something wrong with one repository or service, still true when it was last checked. */
+export interface SyncIssue {
+  id: number;
+  step: SyncStepId;
+  /** `file_warnings` did not stop anything syncing; every other reason did. */
+  reason: SyncReason;
+  /** "owner/repo", when there is one. */
+  repository: string | null;
+  service: { id: string; name: string } | null;
+  messages: string[];
+  firstSeenAt: string;
+  lastSeenAt: string;
+}
+
+export interface SyncIssueListResponse {
+  /** What stopped something syncing first, then longest-standing first. */
+  data: SyncIssue[];
+  total: number;
 }
