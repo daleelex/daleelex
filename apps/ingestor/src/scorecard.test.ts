@@ -186,6 +186,7 @@ describe('runChecks', () => {
         serviceId: complete.id,
         checkId: 'repository-accessible',
         message: 'GitHub request failed (503)',
+        reason: 'unknown',
       },
     ]);
     expect(Object.keys(statuses(results, complete.id))).toEqual([

@@ -1,3 +1,6 @@
+import type { SyncReason } from '@daleelex/shared';
+import { blocksEverything } from './github.js';
+import { describeProblem } from './syncRun.js';
 import type { Check, CheckResult, CheckService, RepositoryProbe } from './checks/index.js';
 import { isDemoRepository } from './checks/repository.js';
 
@@ -10,6 +13,7 @@ export interface CheckError {
   serviceId: string;
   checkId: string;
   message: string;
+  reason: SyncReason;
 }
 
 export interface StoredResult {
@@ -27,6 +31,9 @@ export interface StoredResult {
  * our side into a wave of red scorecards. The previous result stands until the
  * check can be run again.
  *
+ * Once GitHub has rejected the token or cut us off, the remaining checks that ask
+ * it are reported as errors without asking.
+ *
  * Demo services get no result from checks that ask GitHub, for the same reason:
  * whatever the demo seed recorded stands.
  */
@@ -37,20 +44,26 @@ export async function runChecks(
 ): Promise<{ results: FreshResult[]; errors: CheckError[] }> {
   const results: FreshResult[] = [];
   const errors: CheckError[] = [];
+  let blocked: Pick<CheckError, 'message' | 'reason'> | null = null;
 
   for (const service of services) {
     const demo = isDemoRepository(service.repository);
     for (const check of checks) {
       if (demo && check.asksGitHub) continue;
+      if (blocked && check.asksGitHub) {
+        errors.push({ serviceId: service.id, checkId: check.id, ...blocked });
+        continue;
+      }
       try {
         const result = await check.run({ service, github });
         results.push({ serviceId: service.id, checkId: check.id, ...result });
       } catch (error) {
-        errors.push({
-          serviceId: service.id,
-          checkId: check.id,
+        const failure = {
           message: error instanceof Error ? error.message : String(error),
-        });
+          reason: describeProblem(error).reason,
+        };
+        errors.push({ serviceId: service.id, checkId: check.id, ...failure });
+        if (blocksEverything(error)) blocked = failure;
       }
     }
   }

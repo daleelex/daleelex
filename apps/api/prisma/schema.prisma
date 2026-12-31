@@ -208,3 +208,19 @@ model RepositoryCandidate {
 
   @@map("repository_candidates")
 }
+
+/// One pass of the ingestor. Only the ingestor writes here; administrators read
+/// it in Settings to see whether syncing works.
+model SyncRun {
+  id              Int       @id @default(autoincrement())
+  startedAt       DateTime  @map("started_at")
+  /// Null while running, and forever if the process died part-way.
+  finishedAt      DateTime? @map("finished_at")
+  /// The schedule in force, so a missing run can be noticed; null for a one-off.
+  intervalMinutes Float?    @map("interval_minutes")
+  /// SyncStepResult[] from packages/shared; null until the run finishes.
+  steps           Json?
+
+  @@index([startedAt])
+  @@map("sync_runs")
+}
