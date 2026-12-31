@@ -1,4 +1,4 @@
-import type { SyncReason, SyncStatusResponse, SyncStepResult } from '@daleelex/shared';
+import type { SyncIssue, SyncReason, SyncStatusResponse, SyncStepResult } from '@daleelex/shared';
 
 export type Tone = 'ok' | 'warn' | 'bad' | 'none';
 
@@ -22,9 +22,31 @@ export const ADVICE: Record<SyncReason, string> = {
   nothing_found:
     'GitHub showed the ingestor nothing where there used to be something, so nothing was removed. Check GITHUB_ORG and what the token can access.',
   invalid_files:
-    "Some catalog-info.yaml files have mistakes, so those services were not updated. The ingestor's log names each file and what is wrong.",
+    'Some catalog-info.yaml files could not be used, so those services were not updated. Each one is listed below.',
+  file_warnings: 'Some catalog-info.yaml files synced with warnings.',
   unknown: "Look in the ingestor's log for the full error.",
 };
+
+/** The same causes, worded for one repository or service. The rest read well as they are. */
+const ISSUE_ADVICE: Partial<Record<SyncReason, string>> = {
+  invalid_files: 'The file was not used. Fix this in the repository; the next run picks it up.',
+  file_warnings: 'The service synced, but these parts of its file were ignored or need a fix.',
+  access_denied: 'The token is not allowed to read this repository. Give it read access.',
+  not_found:
+    'GitHub could not find this repository, or the token cannot see it. Check whether it was renamed or deleted, and what the token can access.',
+};
+
+export function issueAdvice(reason: SyncReason): string {
+  return ISSUE_ADVICE[reason] ?? ADVICE[reason];
+}
+
+/** Where to fix it, when that is a file we can link to. */
+export function fixUrl({ step, reason, repository }: SyncIssue): string | null {
+  const inFile = reason === 'invalid_files' || reason === 'file_warnings';
+  return step === 'catalog' && inFile && repository
+    ? `https://github.com/${repository}/edit/HEAD/catalog-info.yaml`
+    : null;
+}
 
 export const STEP_LABEL: Record<SyncStepResult['step'], string> = {
   catalog: 'Repositories',

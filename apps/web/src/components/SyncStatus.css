@@ -73,3 +73,37 @@
   font-size: 11px;
   font-weight: 600;
 }
+
+.sync-issues h3 {
+  margin: 28px 0 10px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.sync-issues-note {
+  margin: 20px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.sync-issue-meta {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.sync-messages {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  overflow-wrap: anywhere;
+}
+
+.sync-step a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.sync-more {
+  margin-top: 10px;
+}

@@ -1,6 +1,6 @@
-import type { SyncStatusResponse, SyncStepResult } from '@daleelex/shared';
+import type { SyncIssue, SyncStatusResponse, SyncStepResult } from '@daleelex/shared';
 import { describe, expect, it } from 'vitest';
-import { formatInterval, overall, stepSummary } from './syncStatus';
+import { fixUrl, formatInterval, overall, stepSummary } from './syncStatus';
 
 const step = (fields: Partial<SyncStepResult> = {}): SyncStepResult => ({
   step: 'catalog',
@@ -50,4 +50,22 @@ describe('stepSummary', () => {
 
 it('writes intervals the way people say them', () => {
   expect([1, 15, 60, 120].map(formatInterval)).toEqual(['minute', '15 minutes', 'hour', '2 hours']);
+});
+
+describe('fixUrl', () => {
+  const issue: SyncIssue = {
+    id: 1,
+    step: 'catalog',
+    reason: 'invalid_files',
+    repository: 'acme/pay',
+    service: null,
+    messages: [],
+    firstSeenAt: '',
+    lastSeenAt: '',
+  };
+
+  it('links to the file only when the file is what needs fixing', () => {
+    expect(fixUrl(issue)).toBe('https://github.com/acme/pay/edit/HEAD/catalog-info.yaml');
+    expect(fixUrl({ ...issue, reason: 'not_found' })).toBeNull();
+  });
 });

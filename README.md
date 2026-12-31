@@ -302,6 +302,9 @@ scheduled run is overdue or never finished.
 
 - The three steps are independent, so GitHub refusing the repository list does not stop the others.
 - A rejected token or a rate limit ends a step early, since every further request would fail too.
+- Below the steps, each repository or service with a problem is listed with the reason and the fix.
+  One leaves the list only when a later run checks it again and finds it fixed, so an outage does not
+  clear it.
 - Runs are kept for 30 days. A `--dry-run` is not recorded.
 - If the database is down, nothing can be recorded; that only shows in the ingestor's log.
 
