@@ -39,7 +39,19 @@ services:
     # tsx watch restarts the process on save. --host is not needed here (Fastify
     # already binds 0.0.0.0 in src/index.ts) but the container must not inherit the
     # image CMD, which runs the compiled dist/ that bind-mounted source never rebuilds.
-    command: pnpm --filter @daleelex/api dev
+    #
+    # Migrating first is what makes a single `up` enough: without it the stack reports
+    # healthy over an empty database. It is here and NOT in the base file so production
+    # keeps running migrations by hand. The client is regenerated too, because the one in
+    # the anonymous volume can be older than the bind-mounted schema.
+    command:
+      - sh
+      - -c
+      - |
+        cd apps/api &&
+        pnpm exec prisma generate &&
+        pnpm exec prisma migrate deploy &&
+        exec pnpm dev
     working_dir: /repo
     volumes:
       - ./apps/api:/repo/apps/api
@@ -69,8 +81,9 @@ services:
       - /repo/node_modules
     environment:
       # NOT baked in dev: `vite dev` reads VITE_* at process start, so unlike the
-      # production image this container is not pinned to one Clerk instance. Falls
-      # back to apps/web/.env, which is bind-mounted in with the rest of apps/web.
+      # production image this container is not pinned to one Clerk instance. Leaving it
+      # out of the root .env falls back to apps/web/.env, which is bind-mounted in with
+      # the rest of apps/web; leaving it blank there counts as set, and wins.
       - VITE_CLERK_PUBLISHABLE_KEY
       # Inside the container `localhost` is the web container itself, so the Vite
       # proxy has to address the API by its compose service name.
