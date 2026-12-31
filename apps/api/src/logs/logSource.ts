@@ -19,6 +19,8 @@ export interface LogPage {
 }
 
 export interface LogSource {
+  /** Whether the lines are generated rather than read from a real backend. */
+  readonly sample: boolean;
   query(query: LogQuery): Promise<LogPage>;
 }
 

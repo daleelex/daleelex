@@ -148,6 +148,8 @@ export interface ServiceLogEntry {
 
 export interface ServiceLogListResponse {
   data: ServiceLogEntry[];
+  /** True when no log backend is connected and these lines are made up. */
+  sample: boolean;
   next_cursor: string | null;
 }
 

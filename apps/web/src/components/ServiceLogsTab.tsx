@@ -1,5 +1,6 @@
 import { type FormEvent, useMemo, useState } from 'react';
-import { useAuth } from '@clerk/react';
+import { Link } from 'react-router-dom';
+import { useAuth, useUser } from '@clerk/react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ServiceLogEntry } from '@daleelex/shared';
 import { api } from '../api';
@@ -49,6 +50,7 @@ export function ServiceLogsTab({ serviceId }: { serviceId: string }) {
   });
 
   const entries = query.data?.pages.flatMap((page) => page.data) ?? [];
+  const sample = query.data?.pages.some((page) => page.sample) ?? false;
 
   // The window is pinned at mount so cursors stay valid across pages — every control
   // that restarts the query has to re-pin it, otherwise "Last 1 hour" quietly keeps
@@ -70,6 +72,8 @@ export function ServiceLogsTab({ serviceId }: { serviceId: string }) {
 
   return (
     <section className="service-logs" aria-label="Service logs">
+      {sample && <SampleNotice />}
+
       <div className="service-logs-toolbar">
         <label className="service-logs-range">
           <span>Time range</span>
@@ -156,6 +160,25 @@ export function ServiceLogsTab({ serviceId }: { serviceId: string }) {
         </div>
       )}
     </section>
+  );
+}
+
+function SampleNotice() {
+  const { user } = useUser();
+  const isAdmin = user?.publicMetadata.role === 'admin';
+
+  return (
+    <div className="service-logs-sample" role="note">
+      <strong>Sample logs</strong>
+      <span>
+        These lines are made up. They are not from this service.{' '}
+        {isAdmin ? (
+          <Link to="/settings?section=loki">Connect Loki to see real logs</Link>
+        ) : (
+          'An administrator can connect Loki to show real logs.'
+        )}
+      </span>
+    </div>
   );
 }
 
