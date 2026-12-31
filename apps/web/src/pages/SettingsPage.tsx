@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth, useUser } from '@clerk/react';
 import type { JenkinsTestResponse, LokiConfigResponse, LokiTestResponse } from '@daleelex/shared';
@@ -26,7 +27,12 @@ const NAV_GROUPS = [
 ];
 
 export function SettingsPage() {
-  const [active, setActive] = useState('profile');
+  // In the URL so that other pages can link straight to a section.
+  const [params, setParams] = useSearchParams();
+  const requested = params.get('section');
+  const active =
+    NAV_GROUPS.flatMap((group) => group.items).find((item) => item.id === requested)?.id ??
+    'profile';
 
   return (
     <>
@@ -47,7 +53,7 @@ export function SettingsPage() {
                   key={item.id}
                   type="button"
                   className={`settings-nav-item${active === item.id ? ' active' : ''}`}
-                  onClick={() => setActive(item.id)}
+                  onClick={() => setParams({ section: item.id }, { replace: true })}
                 >
                   {item.label}
                 </button>
