@@ -40,8 +40,34 @@ export function issueAdvice(reason: SyncReason): string {
   return ISSUE_ADVICE[reason] ?? ADVICE[reason];
 }
 
+/** For someone looking at the service, who may not be able to change the ingestor. */
+export function serviceAdvice(reason: SyncReason): string {
+  if (reason === 'invalid_files' || reason === 'file_warnings') return issueAdvice(reason);
+  if (reason === 'not_found') {
+    return 'DaleelEx could not find the repository on GitHub. Check that the repository set for this service is right. If it is, ask an administrator to check what DaleelEx can access.';
+  }
+  if (reason === 'access_denied') {
+    return 'DaleelEx is not allowed to read the repository. Ask an administrator to give it access.';
+  }
+  return 'The next sync may fix this. If it stays, ask an administrator to look in Settings, under GitHub sync.';
+}
+
+export function serviceIssueTitle({ step, reason }: Pick<SyncIssue, 'step' | 'reason'>): string {
+  if (reason === 'invalid_files') return 'catalog-info.yaml could not be used';
+  if (reason === 'file_warnings') return 'catalog-info.yaml has warnings';
+  return {
+    catalog: 'The repository could not be read',
+    docs: 'Docs could not be synced',
+    scorecards: 'Some checks could not run',
+  }[step];
+}
+
 /** Where to fix it, when that is a file we can link to. */
-export function fixUrl({ step, reason, repository }: SyncIssue): string | null {
+export function fixUrl({
+  step,
+  reason,
+  repository,
+}: Pick<SyncIssue, 'step' | 'reason' | 'repository'>): string | null {
   const inFile = reason === 'invalid_files' || reason === 'file_warnings';
   return step === 'catalog' && inFile && repository
     ? `https://github.com/${repository}/edit/HEAD/catalog-info.yaml`

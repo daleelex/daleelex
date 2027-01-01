@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { syncStatus, type StoredRun } from './syncStatus.js';
+import type { SyncStepResult } from '@daleelex/shared';
+import { interruptedSteps, syncStatus, type StoredRun } from './syncStatus.js';
 
 const now = new Date('2026-12-31T12:00:00.000Z');
 const ago = (minutes: number) => new Date(now.getTime() - minutes * 60_000);
@@ -43,5 +44,34 @@ describe('syncStatus', () => {
     const status = syncStatus(run(1, null), run(61, 60), now);
     expect(status.unfinishedSince).toBe(ago(1).toISOString());
     expect(status.lastRun?.finishedAt).toBe(ago(60).toISOString());
+  });
+});
+
+describe('interruptedSteps', () => {
+  const step = (
+    id: SyncStepResult['step'],
+    status: SyncStepResult['status'],
+    reason: SyncStepResult['reason'],
+  ): SyncStepResult => ({ step: id, status, reason, detail: null, done: 1, failed: 1, invalid: 0 });
+
+  it('includes steps cut short by the token', () => {
+    expect(
+      interruptedSteps([
+        step('docs', 'failed', 'token_rejected'),
+        step('scorecards', 'problems', 'token_rejected'),
+      ]),
+    ).toEqual(['docs', 'scorecards']);
+  });
+
+  it('tells an outage from one dropped request', () => {
+    const scorecards = step('scorecards', 'problems', 'unreachable');
+    expect(interruptedSteps([scorecards])).toEqual([]);
+    expect(interruptedSteps([step('catalog', 'failed', 'unreachable'), scorecards])).toEqual([
+      'scorecards',
+    ]);
+  });
+
+  it('leaves problems with single services out', () => {
+    expect(interruptedSteps([step('docs', 'problems', 'not_found')])).toEqual([]);
   });
 });

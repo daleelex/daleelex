@@ -1,0 +1,31 @@
+.service-sync {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--warn);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--warn) 12%, var(--panel));
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.service-sync p {
+  margin: 2px 0 0;
+}
+
+.service-sync ul {
+  margin: 4px 0;
+  padding-left: 18px;
+  overflow-wrap: anywhere;
+}
+
+.service-sync a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.service-sync-since {
+  color: var(--ink-2);
+}

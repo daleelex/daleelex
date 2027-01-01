@@ -305,6 +305,9 @@ scheduled run is overdue or never finished.
 - Below the steps, each repository or service with a problem is listed with the reason and the fix.
   One leaves the list only when a later run checks it again and finds it fixed, so an outage does not
   clear it.
+- Everyone signed in sees a service's own problems on its page, without the raw errors. The Docs and
+  Scorecard tabs also say when the last sync could not update them.
+- Administrators get a notice on the Catalog page when sync failed, is overdue or never finished.
 - Runs are kept for 30 days. A `--dry-run` is not recorded.
 - If the database is down, nothing can be recorded; that only shows in the ingestor's log.
 
